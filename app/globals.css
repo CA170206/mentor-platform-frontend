@@ -1,26 +1,83 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #090d18;
+  --foreground: #f8fafc;
+  --muted: #929bb2;
+  --surface: #111827;
+  --border: #253047;
+  --accent: #8265f6;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+* {
+  box-sizing: border-box;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: #8265f6;
+  color: white;
+}
+
+.input-field {
+  width: 100%;
+  background: #111827;
+  border: 1px solid #29344b;
+  border-radius: 10px;
+  padding: 13px 15px;
+  color: white;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.input-field:focus {
+  border-color: #8265f6;
+  box-shadow: 0 0 0 3px rgba(130, 101, 246, 0.13);
+}
+
+.input-field::placeholder {
+  color: #64748b;
+}
+
+.primary-button {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 10px;
+  background: #7657e8;
+  color: white;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.primary-button:hover {
+  background: #896df4;
+}
+
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.card-surface {
+  background: rgba(17, 24, 39, 0.85);
+  border: 1px solid #253047;
+  border-radius: 18px;
+}
+
+.text-muted {
+  color: var(--muted);
 }
