@@ -1,227 +1,272 @@
-
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-    ArrowLeft,
-    ArrowRight,
-    Eye,
-    EyeOff,
-    GraduationCap,
-    LockKeyhole,
-    Mail,
-    User,
+  ArrowLeft,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  LockKeyhole,
+  Mail,
+  User,
 } from "lucide-react";
-import { apiRequest, AuthResponse } from "../../src/lib/api";
+import { authApi } from "../../src/lib/api";
+import {
+  getHomeRouteForRole,
+  useAuth,
+} from "../../src/components/providers/AuthContext";
+import { useToast } from "../../src/components/providers/ToastContext";
 
 export default function RegisterPage() {
-    const router = useRouter();
+  const router = useRouter();
+  const { user, loading: authLoading, setUser } = useAuth();
+  const { showToast } = useToast();
 
-    const [fullName, setFullName] = useState("");
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [confirmPassword, setConfirmPassword] = useState("");
-    const [showPassword, setShowPassword] = useState(false);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-    async function handleRegister(e: React.FormEvent<HTMLFormElement>) {
-        e.preventDefault();
-        setError("");
+  useEffect(() => {
+    if (!authLoading && user) {
+      router.replace(getHomeRouteForRole(user.role));
+    }
+  }, [authLoading, user, router]);
 
-        if (fullName.trim().length < 2) {
-            setError("Please enter your full name.");
-            return;
-        }
+  async function handleRegister(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
 
-        if (password.length < 8) {
-            setError("Password must contain at least 8 characters.");
-            return;
-        }
-
-        if (password !== confirmPassword) {
-            setError("Passwords do not match.");
-            return;
-        }
-
-        setLoading(true);
-
-        try {
-            await apiRequest<AuthResponse>("/api/auth/register", {
-                method: "POST",
-                body: JSON.stringify({
-                    fullName: fullName.trim(),
-                    email: email.trim(),
-                    password,
-                }),
-            });
-
-            router.push("/dashboard");
-        } catch (err) {
-            setError(
-                err instanceof Error ? err.message : "Registration failed."
-            );
-        } finally {
-            setLoading(false);
-        }
+    if (fullName.trim().length < 2) {
+      setError("Please enter your full name.");
+      return;
     }
 
-    return (
-        <main className="flex min-h-screen items-center justify-center px-5 py-12">
-            <div className="w-full max-w-md">
-                <Link
-                    href="/"
-                    className="mb-8 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"
-                >
-                    <ArrowLeft size={16} /> Back to home
-                </Link>
+    if (password.length < 8) {
+      setError("Password must contain at least 8 characters.");
+      return;
+    }
 
-                <div className="card-surface p-7 shadow-2xl shadow-black/20 sm:p-9">
-                    <div className="mb-7 text-center">
-                        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-600">
-                            <GraduationCap size={30} />
-                        </div>
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
 
-                        <h1 className="text-3xl font-bold">Create your account</h1>
+    setLoading(true);
 
-                        <p className="mt-3 text-sm text-slate-400">
-                            Start learning with personalized mentorship.
-                        </p>
-                    </div>
+    try {
+      const response = await authApi.register({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        password,
+        role: "STUDENT",
+      });
 
-                    {error && (
-                        <div
-                            role="alert"
-                            className="mb-5 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300"
-                        >
-                            {error}
-                        </div>
-                    )}
+      setUser(response.user);
+      showToast({
+        title: "Account created!",
+        description: "Welcome to MentorHub.",
+        variant: "success",
+      });
+      router.push(getHomeRouteForRole(response.user.role));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Registration failed.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
-                    <form onSubmit={handleRegister} className="space-y-4">
-                        <div>
-                            <label htmlFor="fullName" className="mb-2 block text-sm font-medium text-slate-300">
-                                Full name
-                            </label>
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground sm:px-5 sm:py-12">
+      <div className="w-full max-w-md">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
+          >
+            <ArrowLeft size={16} /> Back to home
+          </Link>
 
-                            <div className="relative">
-                                <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
+          <Link
+            href="/mentor-register"
+            className="text-xs font-semibold text-primary hover:underline"
+          >
+            Mentor registration →
+          </Link>
+        </div>
 
-                                <input
-                                    id="fullName"
-                                    type="text"
-                                    autoComplete="name"
-                                    required
-                                    minLength={2}
-                                    value={fullName}
-                                    onChange={(e) => setFullName(e.target.value)}
-                                    placeholder="Your full name"
-                                    className="input-field pl-11"
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-300">
-                                Email address
-                            </label>
-
-                            <div className="relative">
-                                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
-
-                                <input
-                                    id="email"
-                                    type="email"
-                                    autoComplete="email"
-                                    required
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    placeholder="you@example.com"
-                                    className="input-field pl-11"
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label htmlFor="password" className="mb-2 block text-sm font-medium text-slate-300">
-                                Password
-                            </label>
-
-                            <div className="relative">
-                                <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
-
-                                <input
-                                    id="password"
-                                    type={showPassword ? "text" : "password"}
-                                    autoComplete="new-password"
-                                    required
-                                    minLength={8}
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    placeholder="Minimum 8 characters"
-                                    className="input-field pl-11 pr-12"
-                                />
-
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
-                                    aria-label={showPassword ? "Hide password" : "Show password"}
-                                >
-                                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                                </button>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label htmlFor="confirmPassword" className="mb-2 block text-sm font-medium text-slate-300">
-                                Confirm password
-                            </label>
-
-                            <input
-                                id="confirmPassword"
-                                type="password"
-                                autoComplete="new-password"
-                                required
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                placeholder="Re-enter your password"
-                                className="input-field"
-                            />
-                        </div>
-
-                        <div className="rounded-lg border border-violet-500/20 bg-violet-500/5 p-3">
-                            <p className="text-xs leading-5 text-slate-400">
-                                You are registering as a <span className="font-semibold text-violet-300">Student</span>.
-                                Mentor accounts are provisioned separately.
-                            </p>
-                        </div>
-
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="primary-button flex items-center justify-center gap-2"
-                        >
-                            {loading ? "Creating account..." : "Create account"}
-                            {!loading && <ArrowRight size={18} />}
-                        </button>
-                    </form>
-
-                    <div className="my-6 border-t border-slate-800" />
-
-                    <p className="text-center text-sm text-slate-400">
-                        Already have an account?{" "}
-                        <Link
-                            href="/login"
-                            className="font-semibold text-violet-400 hover:text-violet-300"
-                        >
-                            Sign in
-                        </Link>
-                    </p>
-                </div>
+        <div className="card-surface p-6 shadow-xl sm:p-9">
+          <div className="mb-7 text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-600 text-white">
+              <GraduationCap size={30} />
             </div>
-        </main>
-    );
+
+            <h1 className="text-2xl font-bold sm:text-3xl">
+              Create your account
+            </h1>
+
+            <p className="mt-2.5 text-sm text-muted-foreground">
+              Start learning with dedicated one-on-one mentorship.
+            </p>
+          </div>
+
+          {error && (
+            <div role="alert" className="alert-error mb-5 p-3 text-sm">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleRegister} className="space-y-4">
+            <div>
+              <label
+                htmlFor="fullName"
+                className="mb-2 block text-sm font-medium text-foreground"
+              >
+                Full name
+              </label>
+
+              <div className="relative">
+                <User
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  size={18}
+                />
+
+                <input
+                  id="fullName"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  minLength={2}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Your full name"
+                  style={{ paddingLeft: "2.65rem" }}
+                  className="input-field text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="email"
+                className="mb-2 block text-sm font-medium text-foreground"
+              >
+                Email address
+              </label>
+
+              <div className="relative">
+                <Mail
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  size={18}
+                />
+
+                <input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  style={{ paddingLeft: "2.65rem" }}
+                  className="input-field text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="password"
+                className="mb-2 block text-sm font-medium text-foreground"
+              >
+                Password
+              </label>
+
+              <div className="relative">
+                <LockKeyhole
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  size={18}
+                />
+
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimum 8 characters"
+                  style={{ paddingLeft: "2.65rem", paddingRight: "2.85rem" }}
+                  className="input-field text-sm"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="confirmPassword"
+                className="mb-2 block text-sm font-medium text-foreground"
+              >
+                Confirm password
+              </label>
+
+              <input
+                id="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your password"
+                className="input-field text-sm"
+              />
+            </div>
+
+            <div className="alert-info p-3 text-xs leading-5">
+              You are creating a{" "}
+              <span className="font-semibold">Student</span> account. Once
+              signed in, you can browse mentors and request a 1-on-1 match.
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="primary-button flex items-center justify-center gap-2"
+            >
+              <span>{loading ? "Creating account..." : "Create account"}</span>
+              {!loading && <ArrowRight size={18} />}
+            </button>
+          </form>
+
+          <div className="my-6 border-t border-border" />
+
+          <p className="text-center text-sm text-muted-foreground">
+            Already have an account?{" "}
+            <Link
+              href="/login"
+              className="font-semibold text-primary hover:underline"
+            >
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </div>
+    </main>
+  );
 }

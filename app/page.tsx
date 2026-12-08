@@ -41,14 +41,14 @@ const features = [
 
 export default function Home() {
   return (
-    <main className="min-h-screen overflow-hidden">
+    <main data-theme="dark" className="min-h-screen overflow-hidden bg-[#090d18] text-slate-50">
       {/* Navigation */}
-      <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6">
+      <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 py-6 sm:px-6">
         <Link href="/" className="flex items-center gap-3">
-          <div className="rounded-xl bg-violet-600 p-2.5">
+          <div className="rounded-xl bg-violet-600 p-2.5 text-white">
             <GraduationCap size={23} />
           </div>
-          <span className="text-xl font-bold tracking-tight">
+          <span className="text-xl font-bold tracking-tight text-white">
             Mentor<span className="text-violet-400">Hub</span>
           </span>
         </Link>
@@ -67,7 +67,7 @@ export default function Home() {
           </Link>
           <Link
             href="/register"
-            className="rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold hover:bg-violet-500"
+            className="rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500"
           >
             Get started <ArrowRight className="ml-1 inline" size={15} />
           </Link>
@@ -75,7 +75,7 @@ export default function Home() {
       </nav>
 
       {/* Hero */}
-      <section className="relative mx-auto grid max-w-7xl items-center gap-14 px-6 pb-24 pt-20 lg:grid-cols-2 lg:pt-28">
+      <section className="relative mx-auto grid max-w-7xl items-center gap-14 px-4 pb-24 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-2 lg:pt-28">
         <div className="absolute -left-40 top-10 -z-10 h-96 w-96 rounded-full bg-violet-700/10 blur-[120px]" />
 
         <div>
@@ -84,7 +84,7 @@ export default function Home() {
             Your personal learning companion
           </div>
 
-          <h1 className="max-w-2xl text-5xl font-bold leading-[1.12] tracking-tight md:text-6xl">
+          <h1 className="max-w-2xl text-4xl font-bold leading-[1.12] tracking-tight text-white sm:text-5xl md:text-6xl">
             Learn faster.
             <br />
             Build smarter.
@@ -132,7 +132,7 @@ export default function Home() {
         <div className="relative">
           <div className="absolute inset-0 rounded-full bg-violet-600/15 blur-[100px]" />
 
-          <div className="card-surface relative overflow-hidden p-5 shadow-2xl shadow-black/40">
+          <div className="card-surface relative overflow-hidden p-5 text-slate-100 shadow-2xl shadow-black/40">
             <div className="flex items-center justify-between border-b border-slate-700/70 pb-4">
               <div className="flex items-center gap-3">
                 <div className="rounded-lg bg-violet-600/20 p-2 text-violet-300">
@@ -197,7 +197,7 @@ export default function Home() {
               return (
                 <div
                   key={feature.title}
-                  className="card-surface p-6 transition hover:-translate-y-1 hover:border-violet-500/50"
+                  className="card-surface p-6 text-slate-100 transition hover:-translate-y-1 hover:border-violet-500/50"
                 >
                   <div className="mb-5 inline-flex rounded-xl bg-violet-500/10 p-3 text-violet-400">
                     <Icon size={23} />
