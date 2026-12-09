@@ -158,7 +158,7 @@ export function SessionCard({
         {session.status === "ACTIVE" && (
           <Link
             href={`/sessions/${session.id}/room`}
-            className="inline-flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-500"
+            className="inline-flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover"
           >
             <Video size={14} />
             Enter live room
@@ -168,7 +168,7 @@ export function SessionCard({
         {viewerRole === "MENTOR" && session.status === "PENDING" && (
           <Link
             href={`/sessions/${session.id}/room`}
-            className="inline-flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-500"
+            className="inline-flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover"
           >
             <Video size={14} />
             Open room

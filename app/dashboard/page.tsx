@@ -201,7 +201,7 @@ export default function StudentDashboardPage() {
                 </div>
                 <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-border">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-violet-600 to-blue-500 transition-all"
+                    className="h-full rounded-full bg-gradient-to-r from-[var(--primary)] to-[var(--accent)] transition-all"
                     style={{ width: `${completionPercent}%` }}
                   />
                 </div>

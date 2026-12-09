@@ -125,7 +125,7 @@ export function Sidebar({
             onClick={isMobile ? onCloseMobile : undefined}
             className="flex min-w-0 items-center gap-2.5 overflow-hidden"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white shadow-sm">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
               <GraduationCap size={20} />
             </div>
             {(!collapsed || isMobile) && (
@@ -145,7 +145,7 @@ export function Sidebar({
               type="button"
               onClick={onCloseMobile}
               aria-label="Close navigation menu"
-              className="shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-violet-500/10 hover:text-foreground"
+              className="shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-primary/10 hover:text-foreground"
             >
               <X size={18} />
             </button>
@@ -154,7 +154,7 @@ export function Sidebar({
               type="button"
               onClick={onToggleCollapse}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="hidden shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-violet-500/10 hover:text-foreground lg:inline-flex"
+              className="hidden shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-primary/10 hover:text-foreground lg:inline-flex"
             >
               {collapsed ? (
                 <ChevronRight size={16} />
@@ -178,8 +178,8 @@ export function Sidebar({
                 title={collapsed && !isMobile ? item.label : undefined}
                 className={`group flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                   active
-                    ? "bg-violet-600/15 text-primary ring-1 ring-violet-500/35"
-                    : "text-muted-foreground hover:bg-violet-500/10 hover:text-foreground"
+                    ? "bg-primary/15 text-primary ring-1 ring-primary/35"
+                    : "text-muted-foreground hover:bg-primary/10 hover:text-foreground"
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-3">
@@ -199,7 +199,7 @@ export function Sidebar({
                 {(!collapsed || isMobile) &&
                   typeof item.badge === "number" &&
                   item.badge > 0 && (
-                    <span className="shrink-0 rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
                       {item.badge}
                     </span>
                   )}

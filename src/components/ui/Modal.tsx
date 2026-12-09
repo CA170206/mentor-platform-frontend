@@ -66,7 +66,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition hover:bg-violet-500/10 hover:text-foreground"
+            className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition hover:bg-primary/10 hover:text-foreground"
           >
             <X size={18} />
           </button>

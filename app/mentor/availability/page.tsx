@@ -111,7 +111,7 @@ function AvailabilityForm({
                     onChange={(e) =>
                       updateSlot(slot.id, { enabled: e.target.checked })
                     }
-                    className="h-4 w-4 accent-violet-600"
+                    className="h-4 w-4 accent-[var(--primary)]"
                   />
                   <span className="w-24 text-sm font-semibold">{slot.day}</span>
                 </label>
@@ -200,7 +200,7 @@ function AvailabilityForm({
                 type="checkbox"
                 checked={acceptingRequests}
                 onChange={(e) => setAcceptingRequests(e.target.checked)}
-                className="h-4 w-4 accent-violet-600"
+                className="h-4 w-4 accent-[var(--primary)]"
               />
             </label>
 

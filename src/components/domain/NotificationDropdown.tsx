@@ -26,7 +26,7 @@ function categoryIcon(type: string) {
     case "mentorship_request":
       return <CalendarClock size={15} className="text-[var(--warning-text)]" />;
     case "session_completed":
-      return <CheckCircle2 size={15} className="text-blue-500" />;
+      return <CheckCircle2 size={15} className="text-[var(--accent)]" />;
     case "message":
       return <MessageSquare size={15} className="text-primary" />;
     default:
@@ -63,7 +63,7 @@ export function NotificationDropdown() {
       >
         <Bell size={18} />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-violet-600 px-1 text-[10px] font-bold text-white">
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -86,7 +86,7 @@ export function NotificationDropdown() {
                 onClick={() => {
                   markAllAsRead();
                 }}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-primary hover:bg-violet-500/10"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10"
               >
                 <CheckCheck size={14} />
                 Mark all read
@@ -113,8 +113,8 @@ export function NotificationDropdown() {
                     if (!item.isRead) markAsRead(item.id);
                     setOpen(false);
                   }}
-                  className={`flex items-start gap-3 px-4 py-3 transition hover:bg-violet-500/5 ${
-                    !item.isRead ? "bg-violet-500/[0.06]" : ""
+                  className={`flex items-start gap-3 px-4 py-3 transition hover:bg-primary/5 ${
+                    !item.isRead ? "bg-primary/[0.06]" : ""
                   }`}
                 >
                   <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-[var(--card-subtle)]">
@@ -126,7 +126,7 @@ export function NotificationDropdown() {
                         {item.title}
                       </p>
                       {!item.isRead && (
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-violet-600" />
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
                       )}
                     </div>
                     <p className="mt-0.5 line-clamp-2 break-words text-xs text-muted-foreground">

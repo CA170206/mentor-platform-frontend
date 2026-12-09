@@ -112,7 +112,7 @@ export function MeetCallToolbar({
             aria-label="Switch camera"
             title="Switch camera device"
             onChange={(e) => onToggleCamera(e.target.value)}
-            className="h-10 max-w-[125px] rounded-xl border border-slate-700 bg-slate-800 px-2 text-[11px] text-slate-200 outline-none focus:border-violet-500"
+            className="h-10 max-w-[125px] rounded-xl border border-slate-700 bg-slate-800 px-2 text-[11px] text-slate-200 outline-none focus:border-emerald-500"
           >
             {availableCameras.map((cam, idx) => (
               <option key={cam.deviceId || idx} value={cam.deviceId}>
@@ -134,7 +134,7 @@ export function MeetCallToolbar({
         }
         className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition disabled:opacity-45 ${
           screenSharing
-            ? "bg-violet-600 text-white hover:bg-violet-500"
+            ? "bg-emerald-700 text-white hover:bg-emerald-600"
             : "bg-slate-800 text-slate-100 hover:bg-slate-700"
         }`}
       >
@@ -154,7 +154,7 @@ export function MeetCallToolbar({
         }
         className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
           isFullscreen
-            ? "bg-violet-600 text-white hover:bg-violet-500"
+            ? "bg-emerald-700 text-white hover:bg-emerald-600"
             : "bg-slate-800 text-slate-100 hover:bg-slate-700"
         }`}
       >
@@ -174,7 +174,7 @@ export function MeetCallToolbar({
         aria-label="Toggle participants panel"
         className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
           participantsOpen
-            ? "bg-violet-600/30 text-violet-200 ring-1 ring-violet-500/60"
+            ? "bg-emerald-700/30 text-emerald-200 ring-1 ring-emerald-500/60"
             : "bg-slate-800 text-slate-200 hover:bg-slate-700"
         }`}
       >
@@ -192,7 +192,7 @@ export function MeetCallToolbar({
         aria-label="Toggle chat panel"
         className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
           chatOpen
-            ? "bg-violet-600/30 text-violet-200 ring-1 ring-violet-500/60"
+            ? "bg-emerald-700/30 text-emerald-200 ring-1 ring-emerald-500/60"
             : "bg-slate-800 text-slate-200 hover:bg-slate-700"
         }`}
       >

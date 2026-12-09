@@ -83,7 +83,7 @@ export default function LoginPage() {
 
         <div className="card-surface p-6 shadow-xl sm:p-9">
           <div className="mb-8 text-center">
-            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-600 text-white">
+            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
               <GraduationCap size={30} />
             </div>
 

@@ -46,7 +46,7 @@ export function ProfileCard({
         {editHref && (
           <Link
             href={editHref}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-foreground transition hover:border-primary/60 hover:bg-violet-500/10"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-foreground transition hover:border-primary/60 hover:bg-primary/10"
           >
             <Edit3 size={14} />
             Edit profile
@@ -86,7 +86,7 @@ export function ProfileCard({
             style={{ backgroundColor: "var(--progress-track)" }}
           >
             <div
-              className="h-full rounded-full bg-gradient-to-r from-violet-600 to-blue-500 transition-all"
+              className="h-full rounded-full bg-gradient-to-r from-[var(--primary)] to-[var(--accent)] transition-all"
               style={{ width: `${completionPercent}%` }}
             />
           </div>

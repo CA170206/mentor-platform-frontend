@@ -157,7 +157,7 @@ export default function SettingsPage() {
                 <div>
                   <p className="text-sm font-semibold text-foreground">Dark Mode</p>
                   <p className="text-xs text-muted-foreground">
-                    Deep navy &amp; violet
+                    Warm charcoal &amp; pine
                   </p>
                 </div>
               </button>
@@ -175,7 +175,7 @@ export default function SettingsPage() {
                 <div>
                   <p className="text-sm font-semibold text-foreground">Light Mode</p>
                   <p className="text-xs text-muted-foreground">
-                    Crisp slate daylight
+                    Warm paper &amp; pine
                   </p>
                 </div>
               </button>
@@ -288,7 +288,7 @@ export default function SettingsPage() {
                           variant: "info",
                         });
                       }}
-                      className="h-4 w-4 accent-violet-600"
+                      className="h-4 w-4 accent-[var(--primary)]"
                     />
                   </label>
                 ))}

@@ -15,7 +15,7 @@ interface StatCardProps {
 const accentStyles = {
   violet: "badge-info",
   emerald: "badge-success",
-  blue: "bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30",
+  blue: "bg-[var(--accent)]/15 text-[var(--accent)] border border-[var(--accent)]/30",
   amber: "badge-warning",
 };
 

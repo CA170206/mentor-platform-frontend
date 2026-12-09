@@ -23,13 +23,13 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-violet-600 text-white hover:bg-violet-500 shadow-sm border border-violet-600/80",
+    "bg-primary text-primary-foreground hover:bg-primary-hover shadow-sm border border-primary/80",
   secondary:
     "bg-[var(--card-subtle)] text-foreground border border-border hover:border-primary/60",
   outline:
-    "bg-transparent text-foreground border border-border hover:border-primary/60 hover:bg-violet-500/10",
+    "bg-transparent text-foreground border border-border hover:border-primary/60 hover:bg-primary/10",
   ghost:
-    "bg-transparent text-muted-foreground hover:text-foreground hover:bg-violet-500/10 border border-transparent",
+    "bg-transparent text-muted-foreground hover:text-foreground hover:bg-primary/10 border border-transparent",
   danger:
     "bg-red-600 text-white hover:bg-red-500 border border-red-600/80",
 };

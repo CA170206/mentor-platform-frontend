@@ -51,7 +51,7 @@ export function Topbar({
         {user.role === "MENTOR" ? (
           <Link
             href="/sessions/create"
-            className="hidden h-10 items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-500 sm:inline-flex"
+            className="hidden h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary-hover sm:inline-flex"
           >
             <PlusCircle size={14} />
             Create session
@@ -59,7 +59,7 @@ export function Topbar({
         ) : (
           <Link
             href="/mentors"
-            className="hidden h-10 items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-500 sm:inline-flex"
+            className="hidden h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary-hover sm:inline-flex"
           >
             <Compass size={14} />
             Find mentors

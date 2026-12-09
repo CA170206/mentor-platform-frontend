@@ -65,7 +65,7 @@ function highlightLine(line: string) {
     }
     if (KEYWORDS.has(tok) || KEYWORDS.has(tok.toUpperCase())) {
       return (
-        <span key={idx} className="font-medium text-violet-400">
+        <span key={idx} className="font-medium text-amber-300">
           {tok}
         </span>
       );

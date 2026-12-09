@@ -220,10 +220,10 @@ export function MeetVideoStage({
               }`}
             >
               {/* Primary Large Presentation Tile */}
-              <div className="relative flex min-h-[260px] flex-col overflow-hidden rounded-2xl border border-violet-500/40 bg-black sm:min-h-[340px] lg:col-span-9">
+              <div className="relative flex min-h-[260px] flex-col overflow-hidden rounded-2xl border border-emerald-500/40 bg-black sm:min-h-[340px] lg:col-span-9">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/90 px-3.5 py-2 text-xs">
                   <div className="flex items-center gap-2">
-                    <MonitorUp size={14} className="text-violet-400" />
+                    <MonitorUp size={14} className="text-emerald-400" />
                     <span className="font-semibold text-white">
                       {presenter.isLocal
                         ? "You are presenting"

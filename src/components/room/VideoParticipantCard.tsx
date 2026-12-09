@@ -135,11 +135,11 @@ export function VideoParticipantCard({
           <p className="mt-2.5 max-w-[200px] truncate text-sm font-semibold text-white">
             {name}
           </p>
-          <span className="mt-0.5 text-[11px] uppercase tracking-wider text-violet-300">
+          <span className="mt-0.5 text-[11px] uppercase tracking-wider text-emerald-300">
             {role} {isLocal ? "(You)" : ""}
           </span>
           {screenSharing && (
-            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-violet-600/25 px-2.5 py-0.5 text-[10px] font-semibold text-violet-200">
+            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-600/25 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-200">
               <MonitorUp size={10} /> Presenting screen
             </span>
           )}
@@ -152,7 +152,7 @@ export function VideoParticipantCard({
       {/* Top Right: Connection Status & Presenting Pill */}
       <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
         {screenSharing && shouldShowVideo && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-violet-600/90 px-2 py-0.5 text-[10px] font-semibold text-white">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/90 px-2 py-0.5 text-[10px] font-semibold text-white">
             <MonitorUp size={10} /> Presenting
           </span>
         )}
@@ -168,7 +168,7 @@ export function VideoParticipantCard({
       <div className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5 rounded-lg bg-black/55 px-2.5 py-1 text-xs text-white backdrop-blur-sm">
           <span className="truncate font-semibold">{name}</span>
-          <span className="shrink-0 text-[10px] uppercase text-violet-300">
+          <span className="shrink-0 text-[10px] uppercase text-emerald-300">
             · {role}
           </span>
         </div>

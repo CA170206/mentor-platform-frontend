@@ -16,11 +16,11 @@ const sizeMap = {
 };
 
 const gradients = [
-  "from-violet-600 to-indigo-600",
-  "from-purple-600 to-blue-600",
-  "from-indigo-600 to-cyan-600",
-  "from-fuchsia-600 to-violet-600",
-  "from-violet-600 to-emerald-600",
+  "from-emerald-700 to-teal-700",
+  "from-amber-700 to-orange-700",
+  "from-stone-700 to-emerald-800",
+  "from-rose-800 to-amber-700",
+  "from-teal-700 to-emerald-700",
 ];
 
 function getInitials(name: string): string {
