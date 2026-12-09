@@ -60,15 +60,24 @@ export function VideoParticipantCard({
     const el = videoRef.current;
     if (!el) return;
     if (shouldShowVideo && videoStream) {
-      el.srcObject = videoStream;
+      if (el.srcObject !== videoStream) {
+        el.srcObject = videoStream;
+      }
       el.onloadedmetadata = () => {
+        if (process.env.NODE_ENV !== "production") {
+          console.info(`[MentorHub Media][${role}] video_metadata`, {
+            isLocal,
+            videoWidth: el.videoWidth,
+            videoHeight: el.videoHeight,
+          });
+        }
         void el.play().catch(() => {});
       };
       void el.play().catch(() => {});
-    } else {
+    } else if (el.srcObject !== null) {
       el.srcObject = null;
     }
-  }, [shouldShowVideo, videoStream]);
+  }, [shouldShowVideo, videoStream, isLocal, role]);
 
   useEffect(() => {
     if (isLocal) return;
@@ -76,21 +85,35 @@ export function VideoParticipantCard({
     if (!el) return;
 
     if (!audioStream) {
-      el.srcObject = null;
+      if (el.srcObject !== null) {
+        el.srcObject = null;
+      }
       return;
     }
 
-    el.srcObject = audioStream;
-    el.muted = !micEnabled;
+    if (el.srcObject !== audioStream) {
+      el.srcObject = audioStream;
+    }
+    el.muted = false;
 
     const tryPlay = () => {
       void el
         .play()
         .then(() => {
           setAudioBlocked(false);
+          if (process.env.NODE_ENV !== "production") {
+            console.info(`[MentorHub Media][${role}] remote_audio_playing`, {
+              trackCount: audioStream.getAudioTracks().length,
+            });
+          }
         })
-        .catch(() => {
+        .catch((err) => {
           setAudioBlocked(true);
+          if (process.env.NODE_ENV !== "production") {
+            console.warn(`[MentorHub Media][${role}] remote_audio_play_blocked`, {
+              error: err instanceof Error ? err.message : String(err),
+            });
+          }
         });
     };
 
@@ -101,7 +124,7 @@ export function VideoParticipantCard({
       window.removeEventListener("pointerdown", tryPlay);
       window.removeEventListener("keydown", tryPlay);
     };
-  }, [isLocal, audioStream, micEnabled]);
+  }, [isLocal, audioStream, role]);
 
   const statusLabel = !isOnline
     ? connectionStatus === "disconnected"
@@ -176,7 +199,7 @@ export function VideoParticipantCard({
 
       {/* Top Right: Connection Status & Presenting Pill */}
       <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
-        {!isLocal && audioBlocked && audioStream && micEnabled && (
+        {!isLocal && audioBlocked && audioStream && (
           <button
             type="button"
             onClick={() => {
