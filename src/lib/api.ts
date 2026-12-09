@@ -23,6 +23,14 @@ export type { AuthResponse, User };
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+export const SOCKET_URL = (
+  process.env.NEXT_PUBLIC_SOCKET_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:5000"
+)
+  .trim()
+  .replace(/\/+$/, "");
+
 export const AUTH_EXPIRED_EVENT = "mentorhub-auth-expired";
 
 function getRequestBaseUrl(): string {
@@ -136,6 +144,11 @@ export const authApi = {
     }),
 
   getMe: () => apiRequest<{ success: boolean; user: User }>("/api/auth/me"),
+
+  getSocketToken: () =>
+    apiRequest<{ success: boolean; socketToken: string }>(
+      "/api/auth/socket-token"
+    ),
 };
 
 export interface ProfileUpdatePayload {

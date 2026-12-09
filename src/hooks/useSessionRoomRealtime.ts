@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
-import { API_URL } from "../lib/api";
+import { authApi, SOCKET_URL } from "../lib/api";
 import type {
   CodeSnapshot,
   RoomParticipantPresence,
@@ -336,12 +336,20 @@ export function useSessionRoomRealtime({
   useEffect(() => {
     if (!sessionId || !userId) return;
 
-    const socket = io(API_URL, {
+    const socket = io(SOCKET_URL, {
       withCredentials: true,
       transports: ["websocket", "polling"],
       reconnection: true,
       reconnectionAttempts: 10,
       reconnectionDelay: 1200,
+      auth: async (cb) => {
+        try {
+          const { socketToken } = await authApi.getSocketToken();
+          cb({ token: socketToken });
+        } catch {
+          cb({});
+        }
+      },
     });
     socketRef.current = socket;
 
