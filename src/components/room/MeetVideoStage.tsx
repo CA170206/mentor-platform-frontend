@@ -40,6 +40,7 @@ interface MeetVideoStageProps {
   chatOpen: boolean;
   participantsOpen: boolean;
   chatCount: number;
+  unreadChatCount?: number;
   participantsCount: number;
   availableCameras: MediaDeviceInfo[];
   selectedCameraId: string;
@@ -69,6 +70,7 @@ export function MeetVideoStage({
   chatOpen,
   participantsOpen,
   chatCount,
+  unreadChatCount = 0,
   participantsCount,
   availableCameras,
   selectedCameraId,
@@ -89,6 +91,22 @@ export function MeetVideoStage({
   const [isViewportFullscreen, setIsViewportFullscreen] = useState(false);
   const isFullscreen = isNativeFullscreen || isViewportFullscreen;
 
+  const bothOnline =
+    participantCards.length >= 2 && participantCards.every((p) => p.isOnline);
+
+  const getTileConnectionStatus = (p: MeetParticipantCardItem): PeerConnectionStatus => {
+    if (isCompleted) return "disconnected";
+    if (!socketConnected) {
+      return peerConnectionStatus === "failed" ? "failed" : "reconnecting";
+    }
+    if (!p.isOnline) {
+      return peerConnectionStatus === "disconnected" ? "disconnected" : "idle";
+    }
+    if (!bothOnline && p.isLocal) {
+      return "idle";
+    }
+    return peerConnectionStatus;
+  };
   const presenter = participantCards.find((p) => p.screenSharing) || null;
   const isPresentingStage = Boolean(presenter);
   const presentationStream = presenter
@@ -186,7 +204,10 @@ export function MeetVideoStage({
                 onClick={onReconnectPeer}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-500/25"
               >
-                <RefreshCw size={12} /> Reconnect call
+                <RefreshCw size={12} />{" "}
+                {peerConnectionStatus === "failed"
+                  ? "Retry connection"
+                  : "Reconnect call"}
               </button>
             )}
           </div>
@@ -301,15 +322,7 @@ export function MeetVideoStage({
                     audioStream={p.audioStream}
                     compact
                     suppressRemoteScreenFromTile
-                    connectionStatus={
-                      p.isLocal
-                        ? socketConnected
-                          ? peerConnectionStatus === "connected"
-                            ? "connected"
-                            : "idle"
-                          : "disconnected"
-                        : peerConnectionStatus
-                    }
+                    connectionStatus={getTileConnectionStatus(p)}
                   />
                 ))}
               </div>
@@ -341,15 +354,7 @@ export function MeetVideoStage({
                     videoStream={p.videoStream}
                     audioStream={p.audioStream}
                     featured={isFullscreen}
-                    connectionStatus={
-                      p.isLocal
-                        ? socketConnected
-                          ? peerConnectionStatus === "connected"
-                            ? "connected"
-                            : "idle"
-                          : "disconnected"
-                        : peerConnectionStatus
-                    }
+                    connectionStatus={getTileConnectionStatus(p)}
                   />
                 ))
               )}
@@ -373,6 +378,7 @@ export function MeetVideoStage({
           chatOpen={chatOpen}
           participantsOpen={participantsOpen}
           chatCount={chatCount}
+          unreadChatCount={unreadChatCount}
           participantsCount={participantsCount}
           availableCameras={availableCameras}
           selectedCameraId={selectedCameraId}

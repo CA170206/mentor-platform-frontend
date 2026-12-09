@@ -119,6 +119,38 @@ export function useSessionRoomRealtime({
   const screenSharingRef = useRef(false);
   const peerPresentRef = useRef(false);
   const makingOfferRef = useRef(false);
+  const pendingOfferRef = useRef<{ needed: boolean; restartIce: boolean }>({
+    needed: false,
+    restartIce: false,
+  });
+  const handshakeTimerRef = useRef<number | null>(null);
+  const autoRetryCountRef = useRef(0);
+  const wasConnectedRef = useRef(false);
+  const isCompletedRef = useRef(sessionStatus === "COMPLETED");
+
+  useEffect(() => {
+    isCompletedRef.current = sessionStatus === "COMPLETED";
+  }, [sessionStatus]);
+
+  const clearHandshakeWatchdog = useCallback(() => {
+    if (handshakeTimerRef.current) {
+      window.clearTimeout(handshakeTimerRef.current);
+      handshakeTimerRef.current = null;
+    }
+  }, []);
+
+  const updatePeerStatus = useCallback(
+    (nextStatus: PeerConnectionStatus, broadcast = true) => {
+      setPeerConnectionStatus(nextStatus);
+      if (broadcast && socketRef.current?.connected && sessionId) {
+        socketRef.current.emit("webrtc:status", {
+          sessionId,
+          status: nextStatus,
+        });
+      }
+    },
+    [sessionId]
+  );
 
   // Keep latest callbacks in refs to avoid reconnecting socket when closures update
   const callbacksRef = useRef({
@@ -175,35 +207,104 @@ export function useSessionRoomRealtime({
     }
   }, [selectedCameraId]);
 
-  const sendOffer = useCallback(async (restartIce = false) => {
-    const pc = pcRef.current;
-    const socket = socketRef.current;
-    if (!pc || !socket || !sessionId || !peerPresentRef.current) return;
-    if (makingOfferRef.current) return;
-
-    try {
-      makingOfferRef.current = true;
-      if (restartIce && typeof pc.restartIce === "function") {
-        pc.restartIce();
+  const sendOffer = useCallback(
+    async (restartIce = false) => {
+      const pc = pcRef.current;
+      const socket = socketRef.current;
+      if (!pc || !socket || !sessionId || !peerPresentRef.current) return;
+      if (makingOfferRef.current || pc.signalingState !== "stable") {
+        pendingOfferRef.current = {
+          needed: true,
+          restartIce: pendingOfferRef.current.restartIce || restartIce,
+        };
+        return;
       }
-      const offer = await pc.createOffer({ iceRestart: restartIce });
-      if (pc.signalingState !== "stable") return;
-      await pc.setLocalDescription(offer);
-      socket.emit("webrtc:offer", {
-        sessionId,
-        sdp: pc.localDescription,
-      });
-      setPeerConnectionStatus((prev) =>
-        prev === "connected" ? prev : "connecting"
-      );
-    } catch (err) {
-      console.warn("WebRTC offer error:", err);
-    } finally {
-      makingOfferRef.current = false;
+
+      try {
+        makingOfferRef.current = true;
+        pendingOfferRef.current = { needed: false, restartIce: false };
+        if (restartIce && typeof pc.restartIce === "function") {
+          pc.restartIce();
+        }
+        const offer = await pc.createOffer({ iceRestart: restartIce });
+        if (pc.signalingState !== "stable") {
+          pendingOfferRef.current = {
+            needed: true,
+            restartIce: pendingOfferRef.current.restartIce || restartIce,
+          };
+          return;
+        }
+        await pc.setLocalDescription(offer);
+        socket.emit("webrtc:offer", {
+          sessionId,
+          sdp: pc.localDescription,
+        });
+        setPeerConnectionStatus((prev) =>
+          prev === "connected" || prev === "reconnecting" ? prev : "connecting"
+        );
+      } catch (err) {
+        console.warn("WebRTC offer error:", err);
+      } finally {
+        makingOfferRef.current = false;
+      }
+    },
+    [sessionId]
+  );
+
+  const scheduleHandshakeWatchdog = useCallback(() => {
+    const arm = () => {
+      clearHandshakeWatchdog();
+      if (!peerPresentRef.current || isCompletedRef.current) return;
+
+      handshakeTimerRef.current = window.setTimeout(() => {
+        const pc = pcRef.current;
+        if (!pc || !peerPresentRef.current || isCompletedRef.current) return;
+        if (pc.connectionState === "connected") return;
+
+        if (autoRetryCountRef.current < 2) {
+          autoRetryCountRef.current += 1;
+          updatePeerStatus("reconnecting");
+          if (userRole === "MENTOR") {
+            void sendOffer(true);
+          } else {
+            socketRef.current?.emit("webrtc:renegotiate-request", { sessionId });
+          }
+          arm();
+        } else {
+          updatePeerStatus("failed");
+        }
+      }, 12000);
+    };
+    arm();
+  }, [clearHandshakeWatchdog, updatePeerStatus, userRole, sendOffer, sessionId]);
+
+  const getSenderForKind = useCallback((kind: "video" | "audio") => {
+    if (kind === "video" && videoSenderRef.current) {
+      return videoSenderRef.current;
     }
-  }, [sessionId]);
+    if (kind === "audio" && audioSenderRef.current) {
+      return audioSenderRef.current;
+    }
+    const pc = pcRef.current;
+    if (!pc) return null;
+    const found =
+      pc
+        .getTransceivers()
+        .find((t) => t.receiver?.track?.kind === kind || t.sender?.track?.kind === kind)
+        ?.sender ||
+      pc.getSenders().find((s) => s.track?.kind === kind) ||
+      null;
+    if (kind === "video" && found) videoSenderRef.current = found;
+    if (kind === "audio" && found) audioSenderRef.current = found;
+    return found;
+  }, []);
 
   const createOrResetPeerConnection = useCallback(() => {
+    clearHandshakeWatchdog();
+    pendingIceRef.current = [];
+    pendingOfferRef.current = { needed: false, restartIce: false };
+    makingOfferRef.current = false;
+
     if (pcRef.current) {
       pcRef.current.onicecandidate = null;
       pcRef.current.ontrack = null;
@@ -253,53 +354,99 @@ export function useSessionRoomRealtime({
 
     pc.ontrack = (event) => {
       const incomingTrack = event.track;
+      const incomingStream = event.streams?.[0] || new MediaStream([incomingTrack]);
       if (incomingTrack.kind === "video") {
         setRemoteVideoStream(new MediaStream([incomingTrack]));
         incomingTrack.onunmute = () => {
           setRemoteVideoStream(new MediaStream([incomingTrack]));
         };
         incomingTrack.onended = () => {
-          setRemoteVideoStream(null);
+          setRemoteVideoStream((prev) =>
+            prev?.getVideoTracks()[0]?.id === incomingTrack.id ? null : prev
+          );
         };
       } else if (incomingTrack.kind === "audio") {
-        setRemoteAudioStream(new MediaStream([incomingTrack]));
+        const audioOnlyStream = new MediaStream([incomingTrack]);
+        if (incomingStream.getAudioTracks().length > 0) {
+          setRemoteAudioStream(audioOnlyStream);
+        }
         incomingTrack.onunmute = () => {
           setRemoteAudioStream(new MediaStream([incomingTrack]));
         };
         incomingTrack.onended = () => {
-          setRemoteAudioStream(null);
+          setRemoteAudioStream((prev) =>
+            prev?.getAudioTracks()[0]?.id === incomingTrack.id ? null : prev
+          );
         };
       }
     };
 
-    pc.onconnectionstatechange = () => {
-      const st = pc.connectionState;
-      if (st === "connected") {
-        setPeerConnectionStatus("connected");
-      } else if (st === "connecting") {
-        setPeerConnectionStatus("connecting");
-      } else if (st === "disconnected") {
-        setPeerConnectionStatus("reconnecting");
-      } else if (st === "failed") {
-        setPeerConnectionStatus("failed");
-        if (userRole === "MENTOR" && peerPresentRef.current) {
-          void sendOffer(true);
+    const evaluateConnectionStates = () => {
+      const conn = pc.connectionState;
+      const ice = pc.iceConnectionState;
+
+      if (conn === "connected" || ice === "connected" || ice === "completed") {
+        clearHandshakeWatchdog();
+        autoRetryCountRef.current = 0;
+        wasConnectedRef.current = true;
+        updatePeerStatus("connected");
+      } else if (conn === "connecting" || ice === "checking") {
+        updatePeerStatus(autoRetryCountRef.current > 0 ? "reconnecting" : "connecting");
+        scheduleHandshakeWatchdog();
+      } else if (conn === "disconnected" || ice === "disconnected") {
+        updatePeerStatus("reconnecting");
+        if (autoRetryCountRef.current < 2 && peerPresentRef.current) {
+          autoRetryCountRef.current += 1;
+          if (userRole === "MENTOR") {
+            void sendOffer(true);
+          } else {
+            socketRef.current?.emit("webrtc:renegotiate-request", { sessionId });
+          }
+          scheduleHandshakeWatchdog();
+        } else {
+          clearHandshakeWatchdog();
+          updatePeerStatus("failed");
         }
-      } else if (st === "closed") {
-        setPeerConnectionStatus("disconnected");
+      } else if (conn === "failed" || ice === "failed") {
+        if (autoRetryCountRef.current < 2 && peerPresentRef.current) {
+          autoRetryCountRef.current += 1;
+          updatePeerStatus("reconnecting");
+          if (userRole === "MENTOR") {
+            void sendOffer(true);
+          } else {
+            socketRef.current?.emit("webrtc:renegotiate-request", { sessionId });
+          }
+          scheduleHandshakeWatchdog();
+        } else {
+          clearHandshakeWatchdog();
+          updatePeerStatus("failed");
+        }
+      } else if (conn === "closed") {
+        clearHandshakeWatchdog();
+        updatePeerStatus("disconnected");
       }
     };
 
-    pc.oniceconnectionstatechange = () => {
-      if (pc.iceConnectionState === "failed" && userRole === "MENTOR" && peerPresentRef.current) {
-        void sendOffer(true);
-      }
-    };
+    pc.onconnectionstatechange = evaluateConnectionStates;
+    pc.oniceconnectionstatechange = evaluateConnectionStates;
 
     return pc;
-  }, [sessionId, userRole, sendOffer]);
+  }, [
+    clearHandshakeWatchdog,
+    scheduleHandshakeWatchdog,
+    sessionId,
+    userRole,
+    sendOffer,
+    updatePeerStatus,
+  ]);
 
   const stopAllMediaAndConnections = useCallback(() => {
+    clearHandshakeWatchdog();
+    pendingIceRef.current = [];
+    pendingOfferRef.current = { needed: false, restartIce: false };
+    autoRetryCountRef.current = 0;
+    wasConnectedRef.current = false;
+
     camTrackRef.current?.stop();
     camTrackRef.current = null;
     micTrackRef.current?.stop();
@@ -330,7 +477,7 @@ export function useSessionRoomRealtime({
     videoSenderRef.current = null;
     audioSenderRef.current = null;
     setPeerConnectionStatus("disconnected");
-  }, []);
+  }, [clearHandshakeWatchdog]);
 
   // Socket.IO connection + signaling setup
   useEffect(() => {
@@ -362,10 +509,18 @@ export function useSessionRoomRealtime({
     socket.on("connect_error", (err) => {
       setSocketConnected(false);
       setSignalingError(err.message || "Signaling connection failed.");
+      setPeerConnectionStatus((prev) =>
+        prev === "failed" ? "failed" : peerPresentRef.current ? "reconnecting" : "disconnected"
+      );
     });
 
-    socket.on("disconnect", () => {
+    socket.on("disconnect", (reason) => {
       setSocketConnected(false);
+      if (reason !== "io client disconnect" && !isCompletedRef.current) {
+        setPeerConnectionStatus((prev) =>
+          prev === "failed" ? "failed" : peerPresentRef.current || wasConnectedRef.current ? "reconnecting" : "disconnected"
+        );
+      }
     });
 
     socket.on("room:error", (payload: { message?: string }) => {
@@ -388,6 +543,7 @@ export function useSessionRoomRealtime({
         const list = payload.participants || [];
         setParticipants(list);
         peerPresentRef.current = list.some((p) => p.userId !== userId);
+        autoRetryCountRef.current = 0;
 
         if (payload.collab) {
           setCollabVersion(payload.collab.version);
@@ -398,14 +554,22 @@ export function useSessionRoomRealtime({
           });
         }
 
-        if (payload.status !== "COMPLETED") {
-          createOrResetPeerConnection();
-          if (peerPresentRef.current) {
-            setPeerConnectionStatus("connecting");
-            if (userRole === "MENTOR") {
-              void sendOffer(false);
-            }
+        if (payload.status === "COMPLETED") {
+          clearHandshakeWatchdog();
+          setPeerConnectionStatus("disconnected");
+          return;
+        }
+
+        createOrResetPeerConnection();
+        emitMediaState();
+        if (peerPresentRef.current) {
+          updatePeerStatus("connecting");
+          scheduleHandshakeWatchdog();
+          if (userRole === "MENTOR") {
+            void sendOffer(false);
           }
+        } else {
+          updatePeerStatus("idle", false);
         }
       }
     );
@@ -418,10 +582,12 @@ export function useSessionRoomRealtime({
 
     socket.on("room:peer-joined", () => {
       peerPresentRef.current = true;
-      setPeerConnectionStatus("connecting");
+      autoRetryCountRef.current = 0;
       if (!pcRef.current || pcRef.current.connectionState === "closed") {
         createOrResetPeerConnection();
       }
+      updatePeerStatus("connecting");
+      scheduleHandshakeWatchdog();
       emitMediaState();
       if (userRole === "MENTOR") {
         void sendOffer(false);
@@ -434,11 +600,36 @@ export function useSessionRoomRealtime({
       }
     });
 
+    socket.on(
+      "webrtc:peer-status",
+      (payload: { fromUserId: string; status: PeerConnectionStatus }) => {
+        if (!payload || payload.fromUserId === userId) return;
+        const pcConn = pcRef.current?.connectionState;
+        if (payload.status === "failed") {
+          clearHandshakeWatchdog();
+          setPeerConnectionStatus("failed");
+        } else if (
+          payload.status === "reconnecting" &&
+          pcConn !== "connected"
+        ) {
+          setPeerConnectionStatus((prev) =>
+            prev === "failed" ? "failed" : "reconnecting"
+          );
+        } else if (payload.status === "connecting" && pcConn !== "connected") {
+          setPeerConnectionStatus((prev) =>
+            prev === "connected" ? prev : "connecting"
+          );
+        }
+      }
+    );
+
     socket.on("room:peer-left", () => {
+      clearHandshakeWatchdog();
       peerPresentRef.current = false;
+      autoRetryCountRef.current = 0;
       setRemoteVideoStream(null);
       setRemoteAudioStream(null);
-      setPeerConnectionStatus("disconnected");
+      setPeerConnectionStatus(wasConnectedRef.current ? "disconnected" : "idle");
     });
 
     socket.on(
@@ -500,6 +691,11 @@ export function useSessionRoomRealtime({
           while (pendingIceRef.current.length > 0) {
             const c = pendingIceRef.current.shift();
             if (c) await pcRef.current.addIceCandidate(new RTCIceCandidate(c));
+          }
+          if (pendingOfferRef.current.needed && peerPresentRef.current) {
+            const restart = pendingOfferRef.current.restartIce;
+            pendingOfferRef.current = { needed: false, restartIce: false };
+            void sendOffer(restart);
           }
         } catch (err) {
           console.warn("Error handling webrtc:answer:", err);
@@ -580,7 +776,44 @@ export function useSessionRoomRealtime({
       callbacksRef.current.onSessionEnded(payload.session);
     });
 
+    const onOffline = () => {
+      if (isCompletedRef.current) return;
+      setSocketConnected(false);
+      setPeerConnectionStatus((prev) =>
+        prev === "failed"
+          ? "failed"
+          : peerPresentRef.current || wasConnectedRef.current
+          ? "reconnecting"
+          : "disconnected"
+      );
+      socket.io?.engine?.close();
+    };
+
+    const onOnline = () => {
+      if (isCompletedRef.current) return;
+      if (!socket.connected) {
+        socket.connect();
+      } else if (
+        peerPresentRef.current &&
+        pcRef.current &&
+        pcRef.current.connectionState !== "connected"
+      ) {
+        updatePeerStatus("reconnecting");
+        if (userRole === "MENTOR") {
+          void sendOffer(true);
+        } else {
+          socket.emit("webrtc:renegotiate-request", { sessionId });
+        }
+      }
+    };
+
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+
     return () => {
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+      clearHandshakeWatchdog();
       socket.emit("room:leave", { sessionId });
       socket.disconnect();
       socketRef.current = null;
@@ -590,6 +823,9 @@ export function useSessionRoomRealtime({
     sessionId,
     userId,
     userRole,
+    clearHandshakeWatchdog,
+    scheduleHandshakeWatchdog,
+    updatePeerStatus,
     createOrResetPeerConnection,
     emitMediaState,
     sendOffer,
@@ -669,8 +905,9 @@ export function useSessionRoomRealtime({
 
         if (!screenSharingRef.current) {
           setLocalVideoStream(new MediaStream([newTrack]));
-          if (videoSenderRef.current) {
-            await videoSenderRef.current.replaceTrack(newTrack);
+          const sender = getSenderForKind("video");
+          if (sender) {
+            await sender.replaceTrack(newTrack);
             if (peerPresentRef.current) {
               if (userRole === "MENTOR") {
                 void sendOffer(false);
@@ -697,6 +934,7 @@ export function useSessionRoomRealtime({
       isCompleted,
       emitMediaState,
       refreshCameraList,
+      getSenderForKind,
       userRole,
       sendOffer,
       sessionId,
@@ -714,8 +952,9 @@ export function useSessionRoomRealtime({
         micTrackRef.current.stop();
         micTrackRef.current = null;
       }
-      if (audioSenderRef.current) {
-        await audioSenderRef.current.replaceTrack(null);
+      const sender = getSenderForKind("audio");
+      if (sender) {
+        await sender.replaceTrack(null);
       }
       micEnabledRef.current = false;
       setMicEnabled(false);
@@ -745,14 +984,16 @@ export function useSessionRoomRealtime({
         micEnabledRef.current = false;
         setMicEnabled(false);
         setMediaError("Microphone was disconnected.");
-        if (audioSenderRef.current) {
-          void audioSenderRef.current.replaceTrack(null);
+        const s = getSenderForKind("audio");
+        if (s) {
+          void s.replaceTrack(null);
         }
         emitMediaState({ micEnabled: false });
       };
 
-      if (audioSenderRef.current) {
-        await audioSenderRef.current.replaceTrack(audioTrack);
+      const sender = getSenderForKind("audio");
+      if (sender) {
+        await sender.replaceTrack(audioTrack);
         if (peerPresentRef.current) {
           if (userRole === "MENTOR") {
             void sendOffer(false);
@@ -768,7 +1009,7 @@ export function useSessionRoomRealtime({
       setMicEnabled(false);
       emitMediaState({ micEnabled: false });
     }
-  }, [isCompleted, emitMediaState, userRole, sendOffer, sessionId]);
+  }, [isCompleted, emitMediaState, getSenderForKind, userRole, sendOffer, sessionId]);
 
   const stopScreenShare = useCallback(async () => {
     if (screenTrackRef.current) {
@@ -780,15 +1021,16 @@ export function useSessionRoomRealtime({
     setScreenSharing(false);
     setLocalScreenStream(null);
 
+    const sender = getSenderForKind("video");
     if (camTrackRef.current && camEnabledRef.current) {
       setLocalVideoStream(new MediaStream([camTrackRef.current]));
-      if (videoSenderRef.current) {
-        await videoSenderRef.current.replaceTrack(camTrackRef.current);
+      if (sender) {
+        await sender.replaceTrack(camTrackRef.current);
       }
     } else {
       setLocalVideoStream(null);
-      if (videoSenderRef.current) {
-        await videoSenderRef.current.replaceTrack(null);
+      if (sender) {
+        await sender.replaceTrack(null);
       }
     }
 
@@ -801,7 +1043,7 @@ export function useSessionRoomRealtime({
     }
 
     emitMediaState({ screenSharing: false });
-  }, [emitMediaState, userRole, sendOffer, sessionId]);
+  }, [emitMediaState, getSenderForKind, userRole, sendOffer, sessionId]);
 
   const startScreenShare = useCallback(async () => {
     setMediaError(null);
@@ -812,8 +1054,14 @@ export function useSessionRoomRealtime({
       return;
     }
 
-    if (!navigator.mediaDevices?.getDisplayMedia) {
-      setMediaError("Screen sharing is not supported in this browser.");
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getDisplayMedia !== "function"
+    ) {
+      setMediaError(
+        "Screen sharing is not supported on this mobile browser or device. Use a desktop browser to share your screen."
+      );
       return;
     }
 
@@ -830,8 +1078,9 @@ export function useSessionRoomRealtime({
       setScreenSharing(true);
       setLocalScreenStream(new MediaStream([screenTrack]));
 
-      if (videoSenderRef.current) {
-        await videoSenderRef.current.replaceTrack(screenTrack);
+      const sender = getSenderForKind("video");
+      if (sender) {
+        await sender.replaceTrack(screenTrack);
         if (peerPresentRef.current) {
           if (userRole === "MENTOR") {
             void sendOffer(false);
@@ -852,17 +1101,34 @@ export function useSessionRoomRealtime({
       setScreenSharing(false);
       setLocalScreenStream(null);
     }
-  }, [isCompleted, stopScreenShare, emitMediaState, userRole, sendOffer, sessionId]);
+  }, [isCompleted, stopScreenShare, emitMediaState, getSenderForKind, userRole, sendOffer, sessionId]);
 
   const reconnectPeer = useCallback(async () => {
-    if (!peerPresentRef.current) return;
-    setPeerConnectionStatus("connecting");
+    if (!socketRef.current?.connected) {
+      socketRef.current?.connect();
+    }
+    if (!peerPresentRef.current) {
+      updatePeerStatus("idle", false);
+      return;
+    }
+    autoRetryCountRef.current = 0;
+    createOrResetPeerConnection();
+    updatePeerStatus("connecting");
+    scheduleHandshakeWatchdog();
     if (userRole === "MENTOR") {
       await sendOffer(true);
     } else {
       socketRef.current?.emit("room:join", { sessionId });
+      socketRef.current?.emit("webrtc:renegotiate-request", { sessionId });
     }
-  }, [sessionId, userRole, sendOffer]);
+  }, [
+    sessionId,
+    userRole,
+    sendOffer,
+    createOrResetPeerConnection,
+    updatePeerStatus,
+    scheduleHandshakeWatchdog,
+  ]);
 
   const sendCodeChange = useCallback(
     (code: string, language: string) => {

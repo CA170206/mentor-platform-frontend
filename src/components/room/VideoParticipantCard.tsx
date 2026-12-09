@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Camera,
   CameraOff,
   Mic,
   MicOff,
   MonitorUp,
+  Volume2,
   Wifi,
   WifiOff,
 } from "lucide-react";
@@ -47,6 +48,7 @@ export function VideoParticipantCard({
 }: VideoParticipantCardProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [audioBlocked, setAudioBlocked] = useState(false);
 
   const shouldShowVideo = Boolean(
     videoStream &&
@@ -72,16 +74,39 @@ export function VideoParticipantCard({
     if (isLocal) return;
     const el = audioRef.current;
     if (!el) return;
-    if (audioStream && micEnabled) {
-      el.srcObject = audioStream;
-      void el.play().catch(() => {});
-    } else {
+
+    if (!audioStream) {
       el.srcObject = null;
+      return;
     }
+
+    el.srcObject = audioStream;
+    el.muted = !micEnabled;
+
+    const tryPlay = () => {
+      void el
+        .play()
+        .then(() => {
+          setAudioBlocked(false);
+        })
+        .catch(() => {
+          setAudioBlocked(true);
+        });
+    };
+
+    tryPlay();
+    window.addEventListener("pointerdown", tryPlay, { once: true });
+    window.addEventListener("keydown", tryPlay, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", tryPlay);
+      window.removeEventListener("keydown", tryPlay);
+    };
   }, [isLocal, audioStream, micEnabled]);
 
   const statusLabel = !isOnline
-    ? "Waiting"
+    ? connectionStatus === "disconnected"
+      ? "Disconnected"
+      : "Waiting"
     : connectionStatus === "connected"
     ? "Connected"
     : connectionStatus === "connecting"
@@ -90,12 +115,12 @@ export function VideoParticipantCard({
     ? "Reconnecting"
     : connectionStatus === "failed"
     ? "Retry needed"
-    : isLocal
-    ? "Ready"
-    : "Online";
+    : connectionStatus === "disconnected"
+    ? "Disconnected"
+    : "Ready";
 
   const statusBadgeClass =
-    connectionStatus === "connected" || (isLocal && isOnline)
+    connectionStatus === "connected" && isOnline
       ? "badge-success"
       : connectionStatus === "connecting" || connectionStatus === "reconnecting"
       ? "badge-warning"
@@ -151,6 +176,20 @@ export function VideoParticipantCard({
 
       {/* Top Right: Connection Status & Presenting Pill */}
       <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
+        {!isLocal && audioBlocked && audioStream && micEnabled && (
+          <button
+            type="button"
+            onClick={() => {
+              void audioRef.current
+                ?.play()
+                .then(() => setAudioBlocked(false))
+                .catch(() => {});
+            }}
+            className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-slate-950 shadow"
+          >
+            <Volume2 size={10} /> Enable audio
+          </button>
+        )}
         {screenSharing && shouldShowVideo && (
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/90 px-2 py-0.5 text-[10px] font-semibold text-white">
             <MonitorUp size={10} /> Presenting

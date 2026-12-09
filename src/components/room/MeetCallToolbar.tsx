@@ -25,6 +25,7 @@ interface MeetCallToolbarProps {
   chatOpen: boolean;
   participantsOpen: boolean;
   chatCount: number;
+  unreadChatCount?: number;
   participantsCount: number;
   availableCameras: MediaDeviceInfo[];
   selectedCameraId: string;
@@ -48,6 +49,7 @@ export function MeetCallToolbar({
   chatOpen,
   participantsOpen,
   chatCount,
+  unreadChatCount = 0,
   participantsCount,
   availableCameras,
   selectedCameraId,
@@ -190,7 +192,7 @@ export function MeetCallToolbar({
         onClick={onToggleChat}
         title="Toggle chat panel"
         aria-label="Toggle chat panel"
-        className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
+        className={`relative inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
           chatOpen
             ? "bg-emerald-700/30 text-emerald-200 ring-1 ring-emerald-500/60"
             : "bg-slate-800 text-slate-200 hover:bg-slate-700"
@@ -200,6 +202,14 @@ export function MeetCallToolbar({
         <span className="rounded-full bg-slate-700 px-1.5 py-0.5 text-[10px]">
           {chatCount}
         </span>
+        {unreadChatCount > 0 && !chatOpen && (
+          <span
+            data-testid="room-chat-unread-badge"
+            className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-slate-950"
+          >
+            {unreadChatCount > 9 ? "9+" : unreadChatCount}
+          </span>
+        )}
       </button>
 
       <div className="mx-0.5 hidden h-6 w-px bg-slate-700 sm:block" />

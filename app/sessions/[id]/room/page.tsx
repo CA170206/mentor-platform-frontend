@@ -101,6 +101,7 @@ function LiveMentorshipRoomContent() {
   // Collapsible right drawer (Chat / Participants)
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
   const [rightTab, setRightTab] = useState<"chat" | "participants">("chat");
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [chatInput, setChatInput] = useState("");
   const [sendingMsg, setSendingMsg] = useState(false);
   const [chatMessages, setChatMessages] = useState<SessionMessage[]>([]);
@@ -109,7 +110,15 @@ function LiveMentorshipRoomContent() {
   const [endingSession, setEndingSession] = useState(false);
 
   const codeSyncTimerRef = useRef<number | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const rightPanelOpenRef = useRef(rightPanelOpen);
+  const rightTabRef = useRef(rightTab);
   const sessionId = params?.id;
+
+  useEffect(() => {
+    rightPanelOpenRef.current = rightPanelOpen;
+    rightTabRef.current = rightTab;
+  }, [rightPanelOpen, rightTab]);
 
   const handleRemoteCodeUpdate = useCallback(
     (payload: {
@@ -134,11 +143,27 @@ function LiveMentorshipRoomContent() {
     []
   );
 
-  const handleRemoteChatMessage = useCallback((msg: SessionMessage) => {
-    setChatMessages((prev) =>
-      prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
-    );
-  }, []);
+  const handleRemoteChatMessage = useCallback(
+    (msg: SessionMessage) => {
+      setChatMessages((prev) => {
+        if (prev.some((m) => m.id === msg.id)) return prev;
+        if (
+          msg.senderId !== user?.id &&
+          (!rightPanelOpenRef.current || rightTabRef.current !== "chat")
+        ) {
+          setUnreadChatCount((c) => c + 1);
+        }
+        return [...prev, msg];
+      });
+    },
+    [user?.id]
+  );
+
+  useEffect(() => {
+    if (rightPanelOpen && rightTab === "chat") {
+      chatEndRef.current?.scrollIntoView({ block: "end" });
+    }
+  }, [rightPanelOpen, rightTab, chatMessages.length]);
 
   const handleRemoteSnapshot = useCallback((snap: CodeSnapshot) => {
     setSnapshots((prev) =>
@@ -378,6 +403,9 @@ function LiveMentorshipRoomContent() {
     } else {
       setRightTab(tab);
       setRightPanelOpen(true);
+      if (tab === "chat") {
+        setUnreadChatCount(0);
+      }
     }
   };
 
@@ -598,7 +626,7 @@ function LiveMentorshipRoomContent() {
       className={`flex h-full min-h-0 flex-col ${
         darkOverlay
           ? "w-full rounded-2xl border border-slate-700 bg-slate-900/95 text-slate-100 lg:w-80"
-          : "w-full border-t border-border bg-surface text-foreground lg:w-80 lg:border-l lg:border-t-0"
+          : "w-full max-w-sm border-l border-border bg-surface text-foreground shadow-2xl lg:w-80 lg:max-w-none lg:shadow-none"
       }`}
     >
       <div
@@ -609,7 +637,10 @@ function LiveMentorshipRoomContent() {
         <div className="grid flex-1 grid-cols-2 gap-1">
           <button
             type="button"
-            onClick={() => setRightTab("chat")}
+            onClick={() => {
+              setRightTab("chat");
+              setUnreadChatCount(0);
+            }}
             className={`flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-semibold transition ${
               rightTab === "chat"
                 ? "bg-primary/15 text-primary"
@@ -652,7 +683,7 @@ function LiveMentorshipRoomContent() {
 
       {rightTab === "chat" ? (
         <div className="flex min-h-0 flex-1 flex-col justify-between">
-          <div className="max-h-[420px] flex-1 space-y-3 overflow-y-auto p-3.5 lg:max-h-none">
+          <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
             {chatMessages.length === 0 ? (
               <p
                 className={`py-8 text-center text-xs ${
@@ -701,6 +732,7 @@ function LiveMentorshipRoomContent() {
                 );
               })
             )}
+            <div ref={chatEndRef} />
           </div>
 
           <form
@@ -747,7 +779,20 @@ function LiveMentorshipRoomContent() {
                     {p.name} {p.isLocal ? "(You)" : ""}
                   </p>
                   <p className="text-[10px] uppercase text-primary">
-                    {p.role} · {p.isOnline ? "Online" : "Offline"}
+                    {p.role} ·{" "}
+                    {!p.isOnline
+                      ? "Offline"
+                      : realtime.peerConnectionStatus === "connected"
+                      ? "Connected"
+                      : realtime.peerConnectionStatus === "connecting"
+                      ? "Connecting"
+                      : realtime.peerConnectionStatus === "reconnecting"
+                      ? "Reconnecting"
+                      : realtime.peerConnectionStatus === "failed"
+                      ? "Retry needed"
+                      : p.isLocal
+                      ? "Ready"
+                      : "Online"}
                   </p>
                 </div>
               </div>
@@ -850,7 +895,7 @@ function LiveMentorshipRoomContent() {
           <button
             type="button"
             onClick={() => handleToggleDrawerTab("chat")}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition ${
+            className={`relative inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition ${
               rightPanelOpen && rightTab === "chat"
                 ? "badge-primary"
                 : "border-border bg-surface-elevated text-foreground hover:border-primary/50"
@@ -859,6 +904,11 @@ function LiveMentorshipRoomContent() {
             <MessageSquare size={14} />
             <span className="hidden sm:inline">Chat</span>
             <span>({chatMessages.length})</span>
+            {unreadChatCount > 0 && !(rightPanelOpen && rightTab === "chat") && (
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-slate-950">
+                {unreadChatCount > 9 ? "9+" : unreadChatCount}
+              </span>
+            )}
           </button>
         </div>
       </header>
@@ -885,6 +935,21 @@ function LiveMentorshipRoomContent() {
             <div className="alert-warning flex items-center gap-2 px-3 py-2">
               <AlertTriangle size={14} className="shrink-0" />
               <span>{realtime.signalingError}</span>
+            </div>
+          )}
+          {realtime.peerConnectionStatus === "failed" && !realtime.turnConfigured && (
+            <div className="alert-warning flex items-center justify-between gap-2 px-3 py-2">
+              <span className="flex items-center gap-2">
+                <AlertTriangle size={14} className="shrink-0" />
+                Direct peer video/audio connection failed across networks. Retry or configure TURN relay environment variables on the backend.
+              </span>
+              <button
+                type="button"
+                onClick={() => void realtime.reconnectPeer()}
+                className="shrink-0 font-semibold underline"
+              >
+                Retry
+              </button>
             </div>
           )}
           {isCompleted && (
@@ -929,6 +994,7 @@ function LiveMentorshipRoomContent() {
             chatOpen={rightPanelOpen && rightTab === "chat"}
             participantsOpen={rightPanelOpen && rightTab === "participants"}
             chatCount={chatMessages.length}
+            unreadChatCount={unreadChatCount}
             participantsCount={participantCards.length}
             availableCameras={realtime.availableCameras}
             selectedCameraId={realtime.selectedCameraId}
@@ -982,7 +1048,19 @@ function LiveMentorshipRoomContent() {
         </main>
 
         {/* Collapsible Right Drawer / Panel (Chat & Participants) */}
-        {rightPanelOpen && renderCommPanel(false)}
+        {rightPanelOpen && (
+          <div
+            data-testid="room-comm-drawer"
+            className="fixed inset-0 z-50 flex justify-end bg-black/55 lg:static lg:inset-auto lg:z-auto lg:block lg:h-[calc(100vh-57px)] lg:sticky lg:top-[57px] lg:w-80 lg:shrink-0 lg:bg-transparent"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setRightPanelOpen(false);
+              }
+            }}
+          >
+            {renderCommPanel(false)}
+          </div>
+        )}
       </div>
 
       <ConfirmDialog
