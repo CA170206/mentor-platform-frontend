@@ -21,7 +21,7 @@ import { useToast } from "../../src/components/providers/ToastContext";
 
 export default function MentorLoginPage() {
   const router = useRouter();
-  const { user, loading: authLoading, setUser, logout } = useAuth();
+  const { user, loading: authLoading, refreshUser, setUser, logout } = useAuth();
   const { showToast } = useToast();
 
   const [email, setEmail] = useState("");
@@ -55,13 +55,21 @@ export default function MentorLoginPage() {
         return;
       }
 
-      setUser(response.user);
+      const verifiedUser = await refreshUser();
+      if (!verifiedUser) {
+        setUser(null);
+        setError(
+          "Your browser did not persist the authentication session cookie. Please allow cookies for this site and try again."
+        );
+        return;
+      }
+
       showToast({
         title: "Mentor workspace unlocked",
-        description: `Welcome back, ${response.user.profile?.fullName || response.user.email}`,
+        description: `Welcome back, ${verifiedUser.profile?.fullName || response.user.email}`,
         variant: "success",
       });
-      router.push("/mentor/dashboard");
+      router.replace("/mentor/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Mentor sign in failed.");
     } finally {

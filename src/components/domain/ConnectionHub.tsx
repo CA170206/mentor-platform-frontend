@@ -124,6 +124,24 @@ export function ConnectionHub({
     };
   }, [user]);
 
+  useEffect(() => {
+    if (!user) return;
+    const onForeground = () => {
+      if (document.visibilityState === "visible") {
+        void loadConnections();
+      }
+    };
+    const onFocus = () => {
+      void loadConnections();
+    };
+    document.addEventListener("visibilitychange", onForeground);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", onForeground);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [user, loadConnections]);
+
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = lookupId.trim().toUpperCase();

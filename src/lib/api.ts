@@ -23,6 +23,16 @@ export type { AuthResponse, User };
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+export const AUTH_EXPIRED_EVENT = "mentorhub-auth-expired";
+
+function getRequestBaseUrl(): string {
+  // Use same-origin Next.js API proxy in the browser so HTTP-only cookies are 100% first-party on mobile (iOS Safari / Android Chrome)
+  if (typeof window !== "undefined") {
+    return "";
+  }
+  return API_URL.replace(/\/+$/, "");
+}
+
 interface ApiErrorResponse {
   message?: string;
   success?: boolean;
@@ -53,9 +63,10 @@ export async function apiRequest<T>(
   let response: Response;
 
   try {
-    response = await fetch(`${API_URL}${endpoint}`, {
+    response = await fetch(`${getRequestBaseUrl()}${endpoint}`, {
       ...options,
       credentials: "include",
+      cache: "no-store",
       headers: {
         "Content-Type": "application/json",
         ...options.headers,
@@ -74,6 +85,14 @@ export async function apiRequest<T>(
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      typeof window !== "undefined" &&
+      !endpoint.startsWith("/api/auth/login") &&
+      !endpoint.startsWith("/api/auth/register")
+    ) {
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+    }
     const errorData = data as ApiErrorResponse;
     throw new ApiError(
       errorData.message || `Request failed with status ${response.status}.`,

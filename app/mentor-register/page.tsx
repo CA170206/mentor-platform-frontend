@@ -22,7 +22,7 @@ import { useToast } from "../../src/components/providers/ToastContext";
 
 export default function MentorRegisterPage() {
   const router = useRouter();
-  const { user, loading: authLoading, setUser } = useAuth();
+  const { user, loading: authLoading, refreshUser, setUser } = useAuth();
   const { showToast } = useToast();
 
   const [fullName, setFullName] = useState("");
@@ -60,20 +60,28 @@ export default function MentorRegisterPage() {
 
     setLoading(true);
     try {
-      const response = await authApi.register({
+      await authApi.register({
         fullName: fullName.trim(),
         email: email.trim(),
         password,
         role: "MENTOR",
       });
 
-      setUser(response.user);
+      const verifiedUser = await refreshUser();
+      if (!verifiedUser) {
+        setUser(null);
+        setError(
+          "Mentor account was created, but your browser blocked the session cookie. Please enable cookies and sign in."
+        );
+        return;
+      }
+
       showToast({
         title: "Mentor account created!",
         description: "Your mentor workspace is ready.",
         variant: "success",
       });
-      router.push("/mentor/dashboard");
+      router.replace("/mentor/dashboard");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Mentor registration failed."

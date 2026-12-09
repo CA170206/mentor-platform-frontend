@@ -22,7 +22,7 @@ import { useToast } from "../../src/components/providers/ToastContext";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { user, loading: authLoading, setUser } = useAuth();
+  const { user, loading: authLoading, refreshUser, setUser } = useAuth();
   const { showToast } = useToast();
 
   const [fullName, setFullName] = useState("");
@@ -61,20 +61,28 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const response = await authApi.register({
+      await authApi.register({
         fullName: fullName.trim(),
         email: email.trim(),
         password,
         role: "STUDENT",
       });
 
-      setUser(response.user);
+      const verifiedUser = await refreshUser();
+      if (!verifiedUser) {
+        setUser(null);
+        setError(
+          "Account was created, but your browser blocked the session cookie. Please enable cookies and sign in."
+        );
+        return;
+      }
+
       showToast({
         title: "Account created!",
         description: "Welcome to MentorHub.",
         variant: "success",
       });
-      router.push(getHomeRouteForRole(response.user.role));
+      router.replace(getHomeRouteForRole(verifiedUser.role));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");
     } finally {

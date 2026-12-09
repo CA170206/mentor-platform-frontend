@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
-import { authApi } from "../../lib/api";
+import { AUTH_EXPIRED_EVENT, authApi } from "../../lib/api";
 import type { User, UserRole } from "../../lib/types";
 
 interface AuthContextValue {
@@ -63,8 +63,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .finally(() => {
         if (active) setLoading(false);
       });
+
+    const onAuthExpired = () => {
+      if (!active) return;
+      setUser(null);
+      setLoading(false);
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, onAuthExpired);
+
     return () => {
       active = false;
+      window.removeEventListener(AUTH_EXPIRED_EVENT, onAuthExpired);
     };
   }, []);
 

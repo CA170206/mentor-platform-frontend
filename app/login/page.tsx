@@ -22,7 +22,7 @@ import { useToast } from "../../src/components/providers/ToastContext";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, loading: authLoading, setUser } = useAuth();
+  const { user, loading: authLoading, refreshUser, setUser } = useAuth();
   const { showToast } = useToast();
 
   const [email, setEmail] = useState("");
@@ -48,13 +48,21 @@ export default function LoginPage() {
         password,
       });
 
-      setUser(response.user);
+      const verifiedUser = await refreshUser();
+      if (!verifiedUser) {
+        setUser(null);
+        setError(
+          "Your browser did not persist the authentication session cookie. Please allow cookies for this site and try again."
+        );
+        return;
+      }
+
       showToast({
         title: "Welcome back!",
-        description: `Signed in as ${response.user.profile?.fullName || response.user.email}`,
+        description: `Signed in as ${verifiedUser.profile?.fullName || response.user.email}`,
         variant: "success",
       });
-      router.push(getHomeRouteForRole(response.user.role));
+      router.replace(getHomeRouteForRole(verifiedUser.role));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
     } finally {

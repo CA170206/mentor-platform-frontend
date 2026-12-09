@@ -48,30 +48,44 @@ export function NotificationProvider({
     if (!user) return;
     let active = true;
 
-    notificationsApi
-      .getAll()
-      .then((res) => {
+    const syncNotifications = async () => {
+      try {
+        const res = await notificationsApi.getAll();
         if (active) setNotifications(res.notifications || []);
-      })
-      .catch(() => {
-        if (active) setNotifications([]);
-      })
-      .finally(() => {
+      } catch {
+        // Retain current notifications during brief offline periods
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+
+    void syncNotifications();
 
     const interval = window.setInterval(() => {
-      notificationsApi
-        .getAll()
-        .then((res) => {
-          if (active) setNotifications(res.notifications || []);
-        })
-        .catch(() => {});
+      void syncNotifications();
     }, 15000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void syncNotifications();
+      }
+    };
+    const onForeground = () => {
+      void syncNotifications();
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onForeground);
+    window.addEventListener("online", onForeground);
+    window.addEventListener("popstate", onForeground);
 
     return () => {
       active = false;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onForeground);
+      window.removeEventListener("online", onForeground);
+      window.removeEventListener("popstate", onForeground);
     };
   }, [user]);
 

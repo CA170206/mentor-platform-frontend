@@ -10,21 +10,27 @@ import {
   MessageSquare,
   Sparkles,
   UserCheck,
+  UserPlus,
   Video,
 } from "lucide-react";
 import { useNotifications } from "../providers/NotificationContext";
 
 function categoryIcon(type: string) {
   switch (type) {
-    case "session_created":
-      return <Video size={15} className="text-primary" />;
+    case "connection_request":
+    case "mentorship_request":
+      return <UserPlus size={15} className="text-primary" />;
+    case "connection_accepted":
+    case "mentorship_accepted":
     case "session_joined":
     case "session_active":
-    case "mentorship_accepted":
       return <UserCheck size={15} className="text-[var(--success-text)]" />;
+    case "connection_rejected":
+    case "mentorship_rejected":
     case "session_reminder":
-    case "mentorship_request":
       return <CalendarClock size={15} className="text-[var(--warning-text)]" />;
+    case "session_created":
+      return <Video size={15} className="text-primary" />;
     case "session_completed":
       return <CheckCircle2 size={15} className="text-[var(--accent)]" />;
     case "message":
@@ -35,13 +41,18 @@ function categoryIcon(type: string) {
 }
 
 export function NotificationDropdown() {
-  const { notifications, unreadCount, markAsRead, markAllAsRead } =
-    useNotifications();
+  const {
+    notifications,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+    refreshNotifications,
+  } = useNotifications();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onOutside = (e: MouseEvent) => {
+    const onOutside = (e: PointerEvent) => {
       if (
         containerRef.current &&
         !containerRef.current.contains(e.target as Node)
@@ -49,28 +60,53 @@ export function NotificationDropdown() {
         setOpen(false);
       }
     };
-    document.addEventListener("mousedown", onOutside);
-    return () => document.removeEventListener("mousedown", onOutside);
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onOutside);
+    window.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("pointerdown", onOutside);
+      window.removeEventListener("keydown", onEscape);
+    };
   }, []);
+
+  const handleToggle = () => {
+    setOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        void refreshNotifications();
+      }
+      return next;
+    });
+  };
 
   return (
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={handleToggle}
         aria-label="Notifications"
+        aria-expanded={open}
         className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition hover:border-primary/60 hover:text-foreground"
       >
         <Bell size={18} />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+          <span
+            data-testid="notification-unread-badge"
+            className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground"
+          >
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="saas-panel fixed right-4 top-[4.25rem] z-40 w-[calc(100vw-2rem)] max-w-sm overflow-hidden shadow-2xl sm:absolute sm:right-0 sm:top-auto sm:mt-2 sm:w-96">
+        <div
+          role="dialog"
+          aria-label="Notifications menu"
+          className="saas-panel fixed inset-x-3 top-[4.25rem] z-50 max-h-[75dvh] overflow-hidden shadow-2xl sm:inset-x-auto sm:absolute sm:right-0 sm:top-auto sm:mt-2 sm:w-96"
+        >
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
               <p className="text-sm font-semibold text-foreground">
