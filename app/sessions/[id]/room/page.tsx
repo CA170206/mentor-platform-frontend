@@ -16,6 +16,7 @@ import {
   Camera,
   CameraOff,
   Check,
+  CheckCircle2,
   Clock,
   Copy,
   MessageSquare,
@@ -174,9 +175,20 @@ function LiveMentorshipRoomContent() {
   const handleSessionEndedEvent = useCallback(
     (endedSession: Session) => {
       setSession(endedSession);
+      if (endedSession.startedAt) {
+        const endRef = endedSession.endedAt
+          ? new Date(endedSession.endedAt).getTime()
+          : Date.now();
+        setElapsedSeconds(
+          Math.max(
+            0,
+            Math.floor((endRef - new Date(endedSession.startedAt).getTime()) / 1000)
+          )
+        );
+      }
       showToast({
         title: "Session completed",
-        description: "The mentor ended this session. Media streams stopped.",
+        description: "This mentorship session has concluded. Video call closed.",
         variant: "info",
       });
     },
@@ -263,6 +275,17 @@ function LiveMentorshipRoomContent() {
           setChatMessages(data.messages || []);
           setSnapshots(data.codeSnapshots || []);
           if (data.status === "COMPLETED") {
+            if (data.startedAt) {
+              const endRef = data.endedAt
+                ? new Date(data.endedAt).getTime()
+                : Date.now();
+              setElapsedSeconds(
+                Math.max(
+                  0,
+                  Math.floor((endRef - new Date(data.startedAt).getTime()) / 1000)
+                )
+              );
+            }
             realtime.stopAllMediaAndConnections();
           }
         })
@@ -598,15 +621,25 @@ function LiveMentorshipRoomContent() {
     try {
       const updated = await sessionsApi.endSession(session.id);
       setSession(updated);
+      if (updated.startedAt) {
+        const endRef = updated.endedAt
+          ? new Date(updated.endedAt).getTime()
+          : Date.now();
+        setElapsedSeconds(
+          Math.max(
+            0,
+            Math.floor((endRef - new Date(updated.startedAt).getTime()) / 1000)
+          )
+        );
+      }
       realtime.stopAllMediaAndConnections();
       await refreshNotifications();
       showToast({
         title: "Session ended",
-        description: "Session marked COMPLETED and WebRTC call closed.",
+        description: "Session marked COMPLETED and live call concluded.",
         variant: "success",
       });
       setEndConfirmOpen(false);
-      router.push("/sessions");
     } catch (err) {
       showToast({
         title: "Could not end session",
@@ -849,14 +882,16 @@ function LiveMentorshipRoomContent() {
                 <span className="h-1.5 w-1.5 rounded-full bg-current" />
                 {session.status}
               </span>
-              <span
-                className={`hidden items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold sm:inline-flex ${
-                  realtime.socketConnected ? "badge-success" : "badge-warning"
-                }`}
-              >
-                <Wifi size={10} />
-                {realtime.socketConnected ? "Signaling Live" : "Reconnecting"}
-              </span>
+              {!isCompleted && (
+                <span
+                  className={`hidden items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold sm:inline-flex ${
+                    realtime.socketConnected ? "badge-success" : "badge-warning"
+                  }`}
+                >
+                  <Wifi size={10} />
+                  {realtime.socketConnected ? "Signaling Live" : "Reconnecting"}
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
@@ -913,52 +948,50 @@ function LiveMentorshipRoomContent() {
         </div>
       </header>
 
-      {/* Media, Signaling, or Completed Session Banners */}
-      {(realtime.mediaError || realtime.signalingError || isCompleted) && (
-        <div className="space-y-1 border-b border-border bg-surface px-4 py-2 text-xs sm:px-5">
-          {realtime.mediaError && (
-            <div className="alert-error flex items-center justify-between gap-3 px-3 py-2">
-              <span className="flex items-center gap-2">
+      {/* Active-Room Media & Signaling Banners (omitted once concluded) */}
+      {!isCompleted &&
+        (realtime.mediaError ||
+          realtime.signalingError ||
+          realtime.peerConnectionStatus === "failed") && (
+          <div className="space-y-1 border-b border-border bg-surface px-4 py-2 text-xs sm:px-5">
+            {realtime.mediaError && (
+              <div className="alert-error flex items-center justify-between gap-3 px-3 py-2">
+                <span className="flex items-center gap-2">
+                  <AlertTriangle size={14} className="shrink-0" />
+                  {realtime.mediaError}
+                </span>
+                <button
+                  type="button"
+                  onClick={realtime.clearMediaError}
+                  className="font-semibold underline"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+            {realtime.signalingError && (
+              <div className="alert-warning flex items-center gap-2 px-3 py-2">
                 <AlertTriangle size={14} className="shrink-0" />
-                {realtime.mediaError}
-              </span>
-              <button
-                type="button"
-                onClick={realtime.clearMediaError}
-                className="font-semibold underline"
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
-          {realtime.signalingError && (
-            <div className="alert-warning flex items-center gap-2 px-3 py-2">
-              <AlertTriangle size={14} className="shrink-0" />
-              <span>{realtime.signalingError}</span>
-            </div>
-          )}
-          {realtime.peerConnectionStatus === "failed" && !realtime.turnConfigured && (
-            <div className="alert-warning flex items-center justify-between gap-2 px-3 py-2">
-              <span className="flex items-center gap-2">
-                <AlertTriangle size={14} className="shrink-0" />
-                Direct peer video/audio connection failed across networks. Retry or configure TURN relay environment variables on the backend.
-              </span>
-              <button
-                type="button"
-                onClick={() => void realtime.reconnectPeer()}
-                className="shrink-0 font-semibold underline"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-          {isCompleted && (
-            <div className="alert-info px-3 py-2">
-              This mentorship session has been completed. Live video calling and editing are closed; saved snapshots and chat remain viewable.
-            </div>
-          )}
-        </div>
-      )}
+                <span>{realtime.signalingError}</span>
+              </div>
+            )}
+            {realtime.peerConnectionStatus === "failed" && !realtime.turnConfigured && (
+              <div className="alert-warning flex items-center justify-between gap-2 px-3 py-2">
+                <span className="flex items-center gap-2">
+                  <AlertTriangle size={14} className="shrink-0" />
+                  Direct peer video/audio connection failed across networks. Retry or configure TURN relay environment variables on the backend.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void realtime.reconnectPeer()}
+                  className="shrink-0 font-semibold underline"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
       {/* Main Responsive Workspace */}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -978,39 +1011,112 @@ function LiveMentorshipRoomContent() {
           onRestoreSnapshot={handleRestoreSnapshot}
         />
 
-        {/* Center Main Stage: Priority Google Meet Video Area + Collaborative Code Workspace */}
+        {/* Center Main Stage: Concluded Summary OR Live Google Meet Video Area + Coding Workspace */}
         <main className="flex min-w-0 flex-1 flex-col gap-4 p-3 sm:p-4">
-          <MeetVideoStage
-            participantCards={participantCards}
-            socketConnected={realtime.socketConnected}
-            peerConnectionStatus={realtime.peerConnectionStatus}
-            micEnabled={realtime.micEnabled}
-            camEnabled={realtime.camEnabled}
-            screenSharing={realtime.screenSharing}
-            localScreenStream={realtime.localScreenStream}
-            remoteVideoStream={realtime.remoteVideoStream}
-            isCompleted={isCompleted}
-            isMentor={user.role === "MENTOR"}
-            chatOpen={rightPanelOpen && rightTab === "chat"}
-            participantsOpen={rightPanelOpen && rightTab === "participants"}
-            chatCount={chatMessages.length}
-            unreadChatCount={unreadChatCount}
-            participantsCount={participantCards.length}
-            availableCameras={realtime.availableCameras}
-            selectedCameraId={realtime.selectedCameraId}
-            fullscreenSideDrawer={
-              rightPanelOpen ? renderCommPanel(true) : undefined
-            }
-            onToggleMic={() => void realtime.toggleMic()}
-            onToggleCamera={(deviceId) => void realtime.toggleCamera(deviceId)}
-            onToggleScreenShare={() => void realtime.startScreenShare()}
-            onStopScreenShare={() => void realtime.stopScreenShare()}
-            onReconnectPeer={() => void realtime.reconnectPeer()}
-            onToggleChat={() => handleToggleDrawerTab("chat")}
-            onToggleParticipants={() => handleToggleDrawerTab("participants")}
-            onLeave={handleLeaveRoom}
-            onEndSession={() => setEndConfirmOpen(true)}
-          />
+          {isCompleted ? (
+            <section
+              data-testid="session-concluded-panel"
+              className="saas-panel overflow-hidden p-5 sm:p-6"
+            >
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex min-w-0 items-start gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
+                    <CheckCircle2 size={22} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-bold text-foreground sm:text-lg">
+                        Session Concluded
+                      </h2>
+                      <span className="badge-success inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                        COMPLETED
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                      This mentorship session has been completed. Live video calling and collaborative editing are now closed.
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  href="/sessions"
+                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3.5 text-xs font-semibold text-foreground transition hover:border-primary/50 hover:text-primary"
+                >
+                  <ArrowLeft size={14} />
+                  Back to Sessions
+                </Link>
+              </div>
+
+              <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border pt-4 sm:grid-cols-4">
+                <div className="rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Status
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-foreground">
+                    Completed
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Duration
+                  </p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold text-foreground">
+                    {formatDuration(elapsedSeconds)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Mentor
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-semibold text-foreground">
+                    {mentorName}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Student
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-semibold text-foreground">
+                    {studentName}
+                  </p>
+                </div>
+              </div>
+            </section>
+          ) : (
+            <MeetVideoStage
+              participantCards={participantCards}
+              socketConnected={realtime.socketConnected}
+              peerConnectionStatus={realtime.peerConnectionStatus}
+              micEnabled={realtime.micEnabled}
+              camEnabled={realtime.camEnabled}
+              screenSharing={realtime.screenSharing}
+              localScreenStream={realtime.localScreenStream}
+              remoteVideoStream={realtime.remoteVideoStream}
+              isCompleted={isCompleted}
+              isMentor={user.role === "MENTOR"}
+              chatOpen={rightPanelOpen && rightTab === "chat"}
+              participantsOpen={rightPanelOpen && rightTab === "participants"}
+              chatCount={chatMessages.length}
+              unreadChatCount={unreadChatCount}
+              participantsCount={participantCards.length}
+              availableCameras={realtime.availableCameras}
+              selectedCameraId={realtime.selectedCameraId}
+              fullscreenSideDrawer={
+                rightPanelOpen ? renderCommPanel(true) : undefined
+              }
+              onToggleMic={() => void realtime.toggleMic()}
+              onToggleCamera={(deviceId) => void realtime.toggleCamera(deviceId)}
+              onToggleScreenShare={() => void realtime.startScreenShare()}
+              onStopScreenShare={() => void realtime.stopScreenShare()}
+              onReconnectPeer={() => void realtime.reconnectPeer()}
+              onToggleChat={() => handleToggleDrawerTab("chat")}
+              onToggleParticipants={() => handleToggleDrawerTab("participants")}
+              onLeave={handleLeaveRoom}
+              onEndSession={() => setEndConfirmOpen(true)}
+              onPlaybackDiagnostics={realtime.reportPlaybackDiagnostics}
+            />
+          )}
 
           {/* Coding & Execution Workspace */}
           <section className="saas-panel overflow-hidden">

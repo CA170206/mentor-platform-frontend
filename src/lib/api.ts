@@ -31,6 +31,17 @@ export const SOCKET_URL = (
   .trim()
   .replace(/\/+$/, "");
 
+if (
+  typeof window !== "undefined" &&
+  /\.vercel\.app$/i.test(new URL(SOCKET_URL, window.location.origin).hostname)
+) {
+  console.error(
+    "[MentorHub Socket Config Error] NEXT_PUBLIC_SOCKET_URL resolved to a Vercel serverless origin (" +
+      SOCKET_URL +
+      "). Set NEXT_PUBLIC_SOCKET_URL to your Render backend URL."
+  );
+}
+
 export const AUTH_EXPIRED_EVENT = "mentorhub-auth-expired";
 
 function getRequestBaseUrl(): string {
@@ -374,6 +385,8 @@ export const sessionsApi = {
       success: boolean;
       iceServers: RTCIceServer[];
       turnConfigured: boolean;
+      turnProvider?: string;
+      iceTransportPolicy?: RTCIceTransportPolicy;
     }>(`/api/sessions/${encodeURIComponent(sessionId)}/ice-servers`),
 };
 

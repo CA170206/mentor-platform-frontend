@@ -11,7 +11,10 @@ import {
 import type { PeerConnectionStatus } from "../../hooks/useSessionRoomRealtime";
 import type { UserRole } from "../../lib/types";
 import { MeetCallToolbar } from "./MeetCallToolbar";
-import { VideoParticipantCard } from "./VideoParticipantCard";
+import {
+  VideoParticipantCard,
+  type PlaybackDiagnosticsUpdate,
+} from "./VideoParticipantCard";
 
 export interface MeetParticipantCardItem {
   id: string;
@@ -54,6 +57,7 @@ interface MeetVideoStageProps {
   onToggleParticipants: () => void;
   onLeave: () => void;
   onEndSession: () => void;
+  onPlaybackDiagnostics?: (update: PlaybackDiagnosticsUpdate) => void;
 }
 
 export function MeetVideoStage({
@@ -84,6 +88,7 @@ export function MeetVideoStage({
   onToggleParticipants,
   onLeave,
   onEndSession,
+  onPlaybackDiagnostics,
 }: MeetVideoStageProps) {
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const presentationVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -323,6 +328,7 @@ export function MeetVideoStage({
                     compact
                     suppressRemoteScreenFromTile
                     connectionStatus={getTileConnectionStatus(p)}
+                    onPlaybackDiagnostics={onPlaybackDiagnostics}
                   />
                 ))}
               </div>
@@ -355,6 +361,7 @@ export function MeetVideoStage({
                     audioStream={p.audioStream}
                     featured={isFullscreen}
                     connectionStatus={getTileConnectionStatus(p)}
+                    onPlaybackDiagnostics={onPlaybackDiagnostics}
                   />
                 ))
               )}

@@ -15,6 +15,17 @@ import type { PeerConnectionStatus } from "../../hooks/useSessionRoomRealtime";
 import type { UserRole } from "../../lib/types";
 import { UserAvatar } from "../ui/UserAvatar";
 
+export interface PlaybackDiagnosticsUpdate {
+  hasRemoteVideoSrc?: boolean;
+  videoReadyState?: number;
+  videoWidth?: number;
+  videoHeight?: number;
+  videoPlaying?: boolean;
+  hasRemoteAudioSrc?: boolean;
+  audioPlaying?: boolean;
+  playbackError?: string | null;
+}
+
 interface VideoParticipantCardProps {
   name: string;
   role: UserRole;
@@ -29,6 +40,7 @@ interface VideoParticipantCardProps {
   compact?: boolean;
   featured?: boolean;
   suppressRemoteScreenFromTile?: boolean;
+  onPlaybackDiagnostics?: (update: PlaybackDiagnosticsUpdate) => void;
 }
 
 export function VideoParticipantCard({
@@ -45,6 +57,7 @@ export function VideoParticipantCard({
   compact = false,
   featured = false,
   suppressRemoteScreenFromTile = false,
+  onPlaybackDiagnostics,
 }: VideoParticipantCardProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -63,6 +76,40 @@ export function VideoParticipantCard({
       if (el.srcObject !== videoStream) {
         el.srcObject = videoStream;
       }
+      // Audio playback uses dedicated <audio> below; keep <video> muted so mobile autoplay policies never block remote frames.
+      el.muted = true;
+      if (!isLocal) {
+        onPlaybackDiagnostics?.({
+          hasRemoteVideoSrc: true,
+          videoReadyState: el.readyState,
+          videoWidth: el.videoWidth,
+          videoHeight: el.videoHeight,
+        });
+      }
+      const attemptVideoPlay = () => {
+        void el
+          .play()
+          .then(() => {
+            if (!isLocal) {
+              onPlaybackDiagnostics?.({
+                hasRemoteVideoSrc: true,
+                videoReadyState: el.readyState,
+                videoWidth: el.videoWidth,
+                videoHeight: el.videoHeight,
+                videoPlaying: true,
+              });
+            }
+          })
+          .catch((err) => {
+            if (!isLocal) {
+              onPlaybackDiagnostics?.({
+                videoPlaying: false,
+                playbackError:
+                  err instanceof Error ? `Video play failed: ${err.message}` : "Video play failed",
+              });
+            }
+          });
+      };
       el.onloadedmetadata = () => {
         if (process.env.NODE_ENV !== "production") {
           console.info(`[MentorHub Media][${role}] video_metadata`, {
@@ -71,13 +118,24 @@ export function VideoParticipantCard({
             videoHeight: el.videoHeight,
           });
         }
-        void el.play().catch(() => {});
+        attemptVideoPlay();
       };
-      void el.play().catch(() => {});
-    } else if (el.srcObject !== null) {
-      el.srcObject = null;
+      attemptVideoPlay();
+    } else {
+      if (el.srcObject !== null) {
+        el.srcObject = null;
+      }
+      if (!isLocal) {
+        onPlaybackDiagnostics?.({
+          hasRemoteVideoSrc: false,
+          videoReadyState: 0,
+          videoWidth: 0,
+          videoHeight: 0,
+          videoPlaying: false,
+        });
+      }
     }
-  }, [shouldShowVideo, videoStream, isLocal, role]);
+  }, [shouldShowVideo, videoStream, isLocal, role, onPlaybackDiagnostics]);
 
   useEffect(() => {
     if (isLocal) return;
@@ -88,6 +146,10 @@ export function VideoParticipantCard({
       if (el.srcObject !== null) {
         el.srcObject = null;
       }
+      onPlaybackDiagnostics?.({
+        hasRemoteAudioSrc: false,
+        audioPlaying: false,
+      });
       return;
     }
 
@@ -95,12 +157,18 @@ export function VideoParticipantCard({
       el.srcObject = audioStream;
     }
     el.muted = false;
+    onPlaybackDiagnostics?.({ hasRemoteAudioSrc: true });
 
     const tryPlay = () => {
       void el
         .play()
         .then(() => {
           setAudioBlocked(false);
+          onPlaybackDiagnostics?.({
+            hasRemoteAudioSrc: true,
+            audioPlaying: true,
+            playbackError: null,
+          });
           if (process.env.NODE_ENV !== "production") {
             console.info(`[MentorHub Media][${role}] remote_audio_playing`, {
               trackCount: audioStream.getAudioTracks().length,
@@ -109,9 +177,15 @@ export function VideoParticipantCard({
         })
         .catch((err) => {
           setAudioBlocked(true);
+          const msg = err instanceof Error ? err.message : String(err);
+          onPlaybackDiagnostics?.({
+            hasRemoteAudioSrc: true,
+            audioPlaying: false,
+            playbackError: `Audio play blocked: ${msg}`,
+          });
           if (process.env.NODE_ENV !== "production") {
             console.warn(`[MentorHub Media][${role}] remote_audio_play_blocked`, {
-              error: err instanceof Error ? err.message : String(err),
+              error: msg,
             });
           }
         });
@@ -124,7 +198,7 @@ export function VideoParticipantCard({
       window.removeEventListener("pointerdown", tryPlay);
       window.removeEventListener("keydown", tryPlay);
     };
-  }, [isLocal, audioStream, role]);
+  }, [isLocal, audioStream, role, onPlaybackDiagnostics]);
 
   const statusLabel = !isOnline
     ? connectionStatus === "disconnected"
@@ -170,7 +244,7 @@ export function VideoParticipantCard({
           ref={videoRef}
           autoPlay
           playsInline
-          muted={isLocal}
+          muted
           className="h-full w-full object-cover"
         />
       ) : (
