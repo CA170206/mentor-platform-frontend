@@ -952,7 +952,9 @@ function LiveMentorshipRoomContent() {
       {!isCompleted &&
         (realtime.mediaError ||
           realtime.signalingError ||
-          realtime.peerConnectionStatus === "failed") && (
+          ((realtime.peerConnectionStatus === "failed" ||
+            realtime.peerConnectionStatus === "reconnecting") &&
+            !realtime.turnConfigured)) && (
           <div className="space-y-1 border-b border-border bg-surface px-4 py-2 text-xs sm:px-5">
             {realtime.mediaError && (
               <div className="alert-error flex items-center justify-between gap-3 px-3 py-2">
@@ -975,21 +977,23 @@ function LiveMentorshipRoomContent() {
                 <span>{realtime.signalingError}</span>
               </div>
             )}
-            {realtime.peerConnectionStatus === "failed" && !realtime.turnConfigured && (
-              <div className="alert-warning flex items-center justify-between gap-2 px-3 py-2">
-                <span className="flex items-center gap-2">
-                  <AlertTriangle size={14} className="shrink-0" />
-                  Direct peer video/audio connection failed across networks. Retry or configure TURN relay environment variables on the backend.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void realtime.reconnectPeer()}
-                  className="shrink-0 font-semibold underline"
-                >
-                  Retry
-                </button>
-              </div>
-            )}
+            {(realtime.peerConnectionStatus === "failed" ||
+              realtime.peerConnectionStatus === "reconnecting") &&
+              !realtime.turnConfigured && (
+                <div className="alert-warning flex items-center justify-between gap-2 px-3 py-2">
+                  <span className="flex items-center gap-2">
+                    <AlertTriangle size={14} className="shrink-0" />
+                    Direct peer video/audio/screen connection failed across networks because no TURN relay server is configured on the backend. Retry or configure TURN environment variables on Render.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void realtime.reconnectPeer()}
+                    className="shrink-0 font-semibold underline"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
           </div>
         )}
 
@@ -1093,6 +1097,7 @@ function LiveMentorshipRoomContent() {
               screenSharing={realtime.screenSharing}
               localScreenStream={realtime.localScreenStream}
               remoteVideoStream={realtime.remoteVideoStream}
+              turnConfigured={realtime.turnConfigured}
               isCompleted={isCompleted}
               isMentor={user.role === "MENTOR"}
               chatOpen={rightPanelOpen && rightTab === "chat"}

@@ -38,6 +38,7 @@ interface MeetVideoStageProps {
   screenSharing: boolean;
   localScreenStream: MediaStream | null;
   remoteVideoStream: MediaStream | null;
+  turnConfigured?: boolean;
   isCompleted: boolean;
   isMentor: boolean;
   chatOpen: boolean;
@@ -69,6 +70,7 @@ export function MeetVideoStage({
   screenSharing,
   localScreenStream,
   remoteVideoStream,
+  turnConfigured = true,
   isCompleted,
   isMentor,
   chatOpen,
@@ -147,12 +149,15 @@ export function MeetVideoStage({
     const el = presentationVideoRef.current;
     if (!el) return;
     if (isPresentingStage && presentationStream) {
-      el.srcObject = presentationStream;
+      if (el.srcObject !== presentationStream) {
+        el.srcObject = presentationStream;
+      }
+      el.muted = true;
       el.onloadedmetadata = () => {
         void el.play().catch(() => {});
       };
       void el.play().catch(() => {});
-    } else {
+    } else if (el.srcObject !== null) {
       el.srcObject = null;
     }
   }, [isPresentingStage, presentationStream]);
@@ -295,7 +300,8 @@ export function MeetVideoStage({
                 </div>
 
                 <div className="relative flex flex-1 items-center justify-center bg-black p-1">
-                  {presentationStream ? (
+                  {presentationStream &&
+                  (presenter.isLocal || peerConnectionStatus === "connected") ? (
                     <video
                       ref={presentationVideoRef}
                       autoPlay
@@ -304,9 +310,20 @@ export function MeetVideoStage({
                       className="max-h-full w-full object-contain"
                     />
                   ) : (
-                    <p className="text-xs text-slate-400">
-                      Connecting shared screen stream...
-                    </p>
+                    <div className="flex flex-col items-center gap-2 px-4 text-center text-xs text-slate-300">
+                      <p className="font-medium">
+                        {presenter.isLocal
+                          ? "Connecting local screen stream..."
+                          : peerConnectionStatus === "failed"
+                          ? "Unable to receive presenter screen stream over direct P2P."
+                          : "Connecting shared screen stream..."}
+                      </p>
+                      {!presenter.isLocal && !turnConfigured && (
+                        <p className="max-w-md text-[11px] text-amber-300">
+                          No TURN relay server is configured on the backend; cross-network screen sharing, camera, and audio require TURN credentials on Render.
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>

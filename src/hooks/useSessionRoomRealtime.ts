@@ -549,7 +549,7 @@ export function useSessionRoomRealtime({
         if (pc && pc.connectionState !== "closed" && typeof pc.setConfiguration === "function") {
           const forcedPolicy =
             typeof window !== "undefined" &&
-            (window as { __MENTORHUB_FORCE_ICE_POLICY__?: string }).__MENTORHUB_FORCE_ICE_POLICY__ === "relay"
+              (window as { __MENTORHUB_FORCE_ICE_POLICY__?: string }).__MENTORHUB_FORCE_ICE_POLICY__ === "relay"
               ? "relay"
               : iceTransportPolicyRef.current;
           pc.setConfiguration({
@@ -699,7 +699,7 @@ export function useSessionRoomRealtime({
 
     const forcedPolicy =
       typeof window !== "undefined" &&
-      (window as { __MENTORHUB_FORCE_ICE_POLICY__?: string }).__MENTORHUB_FORCE_ICE_POLICY__ === "relay"
+        (window as { __MENTORHUB_FORCE_ICE_POLICY__?: string }).__MENTORHUB_FORCE_ICE_POLICY__ === "relay"
         ? "relay"
         : iceTransportPolicyRef.current;
 
@@ -723,22 +723,22 @@ export function useSessionRoomRealtime({
 
       const videoTransceiver = activeVideoTrack
         ? pc.addTransceiver(activeVideoTrack, {
-            direction: "sendrecv",
-            streams: [outboundStream],
-          })
+          direction: "sendrecv",
+          streams: [outboundStream],
+        })
         : pc.addTransceiver("video", {
-            direction: "sendrecv",
-            streams: [outboundStream],
-          });
+          direction: "sendrecv",
+          streams: [outboundStream],
+        });
       const audioTransceiver = micTrackRef.current
         ? pc.addTransceiver(micTrackRef.current, {
-            direction: "sendrecv",
-            streams: [outboundStream],
-          })
+          direction: "sendrecv",
+          streams: [outboundStream],
+        })
         : pc.addTransceiver("audio", {
-            direction: "sendrecv",
-            streams: [outboundStream],
-          });
+          direction: "sendrecv",
+          streams: [outboundStream],
+        });
       videoSenderRef.current = videoTransceiver.sender;
       audioSenderRef.current = audioTransceiver.sender;
     }
@@ -1044,18 +1044,18 @@ export function useSessionRoomRealtime({
   const acquireCameraTrack = useCallback(async (preferredDeviceId?: string) => {
     const attempts: MediaTrackConstraints[] = preferredDeviceId
       ? [
-          {
-            deviceId: { exact: preferredDeviceId },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-          { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
-          {},
-        ]
+        {
+          deviceId: { exact: preferredDeviceId },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+        {},
+      ]
       : [
-          { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
-          {},
-        ];
+        { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+        {},
+      ];
 
     let lastErr: unknown = null;
     for (let i = 0; i < attempts.length; i += 1) {
@@ -1624,11 +1624,11 @@ export function useSessionRoomRealtime({
           prev.map((p) =>
             p.userId === payload.userId
               ? {
-                  ...p,
-                  micEnabled: payload.micEnabled,
-                  camEnabled: payload.camEnabled,
-                  screenSharing: payload.screenSharing,
-                }
+                ...p,
+                micEnabled: payload.micEnabled,
+                camEnabled: payload.camEnabled,
+                screenSharing: payload.screenSharing,
+              }
               : p
           )
         );
@@ -1642,18 +1642,21 @@ export function useSessionRoomRealtime({
       if (!joinedRoomRef.current) {
         return;
       }
-      if (
-        !pcRef.current ||
-        pcRef.current.connectionState === "closed" ||
-        Boolean(pcRef.current.remoteDescription)
-      ) {
+      // Reset only when there is no connection or the previous one is closed;
+      // trigger an ICE restart if reusing a previously negotiated PeerConnection.
+      const hadNegotiatedPc = Boolean(
+        pcRef.current &&
+          pcRef.current.connectionState !== "closed" &&
+          pcRef.current.remoteDescription
+      );
+      if (!pcRef.current || pcRef.current.connectionState === "closed") {
         createOrResetPeerConnection();
       }
       updatePeerStatus("connecting");
       scheduleHandshakeWatchdog();
       emitMediaState();
       if (userRole === "MENTOR") {
-        void sendOffer(false);
+        void sendOffer(hadNegotiatedPc);
       }
     });
 
@@ -1894,8 +1897,8 @@ export function useSessionRoomRealtime({
         prev === "failed"
           ? "failed"
           : peerPresentRef.current || wasConnectedRef.current
-          ? "reconnecting"
-          : "disconnected"
+            ? "reconnecting"
+            : "disconnected"
       );
       socket.io?.engine?.close();
     };
